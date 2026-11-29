@@ -68,7 +68,9 @@ export function deriveSubjectToken(scope, input) {
 export function loadHistory() {
   try {
     const history = JSON.parse(readItem(HISTORY_KEY) || "[]");
-    return Array.isArray(history) ? history : [];
+    return Array.isArray(history)
+      ? history.filter((item) => item !== null && typeof item === "object" && !Array.isArray(item))
+      : [];
   } catch {
     return [];
   }
