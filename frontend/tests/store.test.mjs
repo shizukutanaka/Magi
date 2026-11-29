@@ -74,4 +74,11 @@ assert.equal(history.length, 100);
 assert.equal(history[0].seed, "seed-100");
 assert.equal(history.at(-1).seed, "seed-1");
 
+reset([null, 42, "x", [1], entry("survivor")]);
+history = loadHistory();
+assert.deepEqual(history.map((item) => item.seed), ["survivor"]);
+assert.equal(addHistory(entry("after-broken")), true);
+history = loadHistory();
+assert.deepEqual(history.map((item) => item.seed), ["after-broken", "survivor"]);
+
 console.log("store history tests passed");

@@ -55,4 +55,17 @@ const script = html.match(/<script>\n([\s\S]*?)\n<\/script>/);
 assert.ok(script, "tarot.html has an inline script");
 new vm.Script(script[1]); // throws on syntax error, without executing
 
+
+// --- loadHistory shape guard ---------------------------------------------
+const guardMatch = html.match(/function loadHistory\(\)\{([\s\S]*?)\n\}/);
+assert.ok(guardMatch, "tarot.html must define loadHistory");
+assert.ok(
+  guardMatch[1].includes('Array.isArray(e.cards)'),
+  "loadHistory must drop entries whose cards is not an array",
+);
+assert.ok(
+  guardMatch[1].includes('typeof e === "object"'),
+  "loadHistory must drop non-object entries",
+);
+
 console.log(`frontend tarot test passed (${cards.length} cards, ja/en complete)`);
