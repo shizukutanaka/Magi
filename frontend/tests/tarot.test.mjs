@@ -68,4 +68,65 @@ assert.ok(
   "loadHistory must drop non-object entries",
 );
 
+assert.ok(
+  guardMatch[1].includes("e.cards.every"),
+  "loadHistory must validate every card entry",
+);
+assert.ok(
+  guardMatch[1].includes("byKey(c.key)"),
+  "loadHistory must drop entries referencing unknown card keys",
+);
+assert.ok(
+  guardMatch[1].includes("e.cards.length > 0"),
+  "loadHistory must drop entries with an empty cards array",
+);
+
+const loadHistorySource = `function loadHistory(){${guardMatch[1]}
+}`;
+const byKeyStub = (key) => cards.find((card) => card.key === key);
+function loadHistoryWith(entries) {
+  const loadHistory = new Function(
+    "readItem",
+    "byKey",
+    "HIST_KEY",
+    `"use strict"; return (${loadHistorySource});`,
+  )(() => JSON.stringify(entries), byKeyStub, "test.history");
+  return loadHistory();
+}
+
+const validEntry = {
+  ts: "2026-12-01T00:00:00.000Z",
+  mode: "one",
+  cards: [{ key: cards[0].key, rev: false }],
+};
+const validCard = validEntry.cards[0];
+
+for (const [badCards, label] of [
+  [[validCard, null], "a null card"],
+  [[validCard, 123], "a numeric card"],
+  [[{ key: "no-such-card" }], "an unknown card key"],
+  [[], "an empty cards array"],
+]) {
+  assert.deepEqual(
+    loadHistoryWith([{ ...validEntry, cards: badCards }]),
+    [],
+    `loadHistory drops an entry with ${label}`,
+  );
+}
+
+assert.deepEqual(
+  loadHistoryWith([validEntry]),
+  [validEntry],
+  "loadHistory keeps a normal entry whose cards all exist",
+);
+assert.deepEqual(
+  loadHistoryWith([
+    { ...validEntry, cards: [validCard, null] },
+    validEntry,
+    { ...validEntry, cards: [{ key: "no-such-card" }] },
+  ]),
+  [validEntry],
+  "loadHistory keeps only normal entries when valid and broken entries are mixed",
+);
+
 console.log(`frontend tarot test passed (${cards.length} cards, ja/en complete)`);
