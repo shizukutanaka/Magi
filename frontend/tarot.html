@@ -374,7 +374,7 @@ function flip(slot){
 }
 
 function loadHistory(){
-  try { const raw = readItem(HIST_KEY); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr.filter((e) => e !== null && typeof e === "object" && !Array.isArray(e) && Array.isArray(e.cards)) : []; }
+  try { const raw = readItem(HIST_KEY); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr.filter((e) => e !== null && typeof e === "object" && !Array.isArray(e) && Array.isArray(e.cards) && e.cards.length > 0 && e.cards.every((c) => c !== null && typeof c === "object" && !Array.isArray(c) && typeof c.key === "string" && Boolean(byKey(c.key)))) : []; }
   catch (e) { return []; }
 }
 function saveHistory(reading){
