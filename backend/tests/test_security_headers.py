@@ -1,8 +1,14 @@
+import base64
+import hashlib
+import re
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.main import CONTENT_SECURITY_POLICY, app
 
 client = TestClient(app)
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
 
 def assert_security_headers(response):
@@ -37,6 +43,32 @@ def test_interactive_docs_are_disabled_but_openapi_remains_available():
     assert client.get("/openapi.json").status_code == 200
 
 
-def test_content_security_policy_does_not_allow_inline_code():
+def test_content_security_policy_does_not_allow_arbitrary_inline_code():
     assert "'unsafe-inline'" not in CONTENT_SECURITY_POLICY
     assert "'unsafe-eval'" not in CONTENT_SECURITY_POLICY
+
+
+def _csp_hash(source: str) -> str:
+    digest = hashlib.sha256(source.encode("utf-8")).digest()
+    return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
+
+
+def _inline_block(html: str, tag: str) -> str:
+    match = re.search(rf"<{tag}>(.*?)</{tag}>", html, re.DOTALL)
+    assert match is not None
+    return match.group(1)
+
+
+def test_tarot_page_csp_permits_exact_inline_blocks_by_hash():
+    html = (FRONTEND_DIR / "tarot.html").read_text(encoding="utf-8")
+    response = client.get("/tarot.html")
+    assert response.status_code == 200
+    csp = response.headers["content-security-policy"]
+    assert _csp_hash(_inline_block(html, "script")) in csp
+    assert _csp_hash(_inline_block(html, "style")) in csp
+    assert "'unsafe-inline'" not in csp
+
+
+def test_tarot_page_avoids_inline_style_attributes():
+    html = (FRONTEND_DIR / "tarot.html").read_text(encoding="utf-8")
+    assert "style=" not in html

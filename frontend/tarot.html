@@ -112,6 +112,11 @@
     font-family:Georgia,"Hiragino Mincho ProN",serif; font-size:64px; color:#372c66; line-height:1;
   }
   .art .pips{display:grid; gap:5px; justify-items:center; align-content:center;}
+  .art .pips.pips-cols-1{grid-template-columns:repeat(1,1fr);}
+  .art .pips.pips-cols-2{grid-template-columns:repeat(2,1fr);}
+  .art .pips.pips-cols-3{grid-template-columns:repeat(3,1fr);}
+  .art .pips.pips-cols-4{grid-template-columns:repeat(4,1fr);}
+  .art .pips.pips-cols-5{grid-template-columns:repeat(5,1fr);}
   .art .pips svg{width:26px; height:26px;}
   .art .hero svg.suit-big{width:96px; height:96px;}
   .art .card-name{
@@ -162,6 +167,7 @@
     border-top:1px solid var(--line); padding:16px 18px 22px; text-align:center;
     color:var(--muted); font-size:12px; max-width:1060px; width:100%; margin:0 auto;
   }
+  .foot-note{margin-top:6px;}
   @media (max-width:560px){
     .brand h1{font-size:21px;}
     .draw-btn{min-width:0; flex:1 1 150px; padding:14px 10px;}
@@ -208,7 +214,7 @@
 
 <footer>
   <p data-i18n="disclaimer"></p>
-  <p style="margin-top:6px;" data-i18n="footNote"></p>
+  <p class="foot-note" data-i18n="footNote"></p>
 </footer>
 
 <script>
@@ -306,7 +312,7 @@ function artHTML(card){
   let hero;
   if (pips){
     const cols = pips <= 2 ? pips : pips <= 6 ? 3 : pips <= 8 ? 4 : 5;
-    hero = '<div class="hero"><div class="pips" style="grid-template-columns:repeat(' + cols + ',1fr)">' + SUIT_SVG[card.suit].repeat(pips) + '</div></div>';
+    hero = '<div class="hero"><div class="pips pips-cols-' + cols + '">' + SUIT_SVG[card.suit].repeat(pips) + '</div></div>';
   } else {
     hero = '<div class="hero">' + SUIT_SVG[card.suit].replace("<svg ", '<svg class="suit-big" ') + '</div>';
   }
