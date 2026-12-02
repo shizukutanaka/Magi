@@ -13,7 +13,7 @@ globalThis.localStorage = {
   },
 };
 
-const { addHistory, loadHistory } = await import("../store.js");
+const { addHistory, historyUrl, loadHistory } = await import("../store.js");
 
 function entry(seed, overrides = {}) {
   return {
@@ -80,5 +80,12 @@ assert.deepEqual(history.map((item) => item.seed), ["survivor"]);
 assert.equal(addHistory(entry("after-broken")), true);
 history = loadHistory();
 assert.deepEqual(history.map((item) => item.seed), ["after-broken", "survivor"]);
+
+assert.equal(historyUrl("https://example.test/x#y"), "https://example.test/x#y");
+assert.equal(historyUrl("http://localhost:8000/"), "http://localhost:8000/");
+assert.equal(historyUrl("javascript:alert(1)"), null);
+assert.equal(historyUrl("data:text/html,x"), null);
+for (const value of [42, null, undefined, {}]) assert.equal(historyUrl(value), null);
+assert.equal(historyUrl("/foo"), null);
 
 console.log("store history tests passed");

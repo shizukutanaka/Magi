@@ -2,7 +2,7 @@ import { createReading } from "./api.js";
 import { shareCardImage } from "./card.js";
 import { resolveBrowserLanguage, setLanguage, setPageTitle, translate } from "./i18n.js";
 import { inputFromShareParams, isUnsupportedShare, readShareParams, shareUrl, TAROT_ENGINE_ID } from "./share.js";
-import { addHistory, clearHistory, deriveSubjectToken, exportHistory, loadHistory } from "./store.js";
+import { addHistory, clearHistory, deriveSubjectToken, exportHistory, historyUrl, loadHistory } from "./store.js";
 
 const state = {
   activeReadingSubject: null,
@@ -229,7 +229,8 @@ function renderHistory() {
   }
   history.forEach((entry) => {
     const link = element("a", undefined, "history-item");
-    link.href = entry.url;
+    const url = historyUrl(entry.url);
+    if (url !== null) link.href = url;
     link.append(
       element("h2", entry.engine_name),
       element("p", `${entry.tradition} · ${formatTimestamp(entry.generated_at)}`, "meta"),

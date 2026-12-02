@@ -4,6 +4,16 @@ const SUBJECT_KEY = "magi.subject_key";
 const HISTORY_KEY = "magi.history";
 const HISTORY_LIMIT = 100;
 
+export function historyUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 // localStorage は「無効化されている」「容量超過」「プライベートモード」で
 // 参照も書き込みも例外を投げる。履歴はおまけの機能なので、失敗しても
 // 鑑定そのものを壊さないようにここで吸収する。
