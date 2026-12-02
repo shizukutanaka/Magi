@@ -81,6 +81,12 @@ assert.equal(addHistory(entry("after-broken")), true);
 history = loadHistory();
 assert.deepEqual(history.map((item) => item.seed), ["after-broken", "survivor"]);
 
+reset(Array.from({ length: 150 }, (_, index) => entry(`stored-${index}`)));
+history = loadHistory();
+assert.equal(history.length, 100);
+assert.equal(history[0].seed, "stored-0");
+assert.equal(history.at(-1).seed, "stored-99");
+
 assert.equal(historyUrl("https://example.test/x#y"), "https://example.test/x#y");
 assert.equal(historyUrl("http://localhost:8000/"), "http://localhost:8000/");
 assert.equal(historyUrl("javascript:alert(1)"), null);

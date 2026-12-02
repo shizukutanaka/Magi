@@ -79,7 +79,9 @@ export function loadHistory() {
   try {
     const history = JSON.parse(readItem(HISTORY_KEY) || "[]");
     return Array.isArray(history)
-      ? history.filter((item) => item !== null && typeof item === "object" && !Array.isArray(item))
+      ? history
+          .filter((item) => item !== null && typeof item === "object" && !Array.isArray(item))
+          .slice(0, HISTORY_LIMIT)
       : [];
   } catch {
     return [];
