@@ -1,7 +1,10 @@
 """Magi FastAPI application."""
 
+import base64
+import hashlib
 import logging
 import os
+import re
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -47,6 +50,35 @@ SECURITY_HEADERS: dict[str, str] = {
     "Referrer-Policy": "no-referrer",
 }
 
+
+def _csp_hash(source: str) -> str:
+    digest = hashlib.sha256(source.encode("utf-8")).digest()
+    return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
+
+
+def _inline_block(html: str, tag: str) -> str | None:
+    match = re.search(rf"<{tag}(?:\s[^>]*)?>(.*?)</{tag}>", html, re.DOTALL)
+    return match.group(1) if match else None
+
+
+def _tarot_content_security_policy(tarot_path: Path) -> str:
+    try:
+        html = tarot_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return CONTENT_SECURITY_POLICY
+    script = _inline_block(html, "script")
+    style = _inline_block(html, "style")
+    if script is None or style is None:
+        return CONTENT_SECURITY_POLICY
+    return CONTENT_SECURITY_POLICY.replace(
+        "script-src 'self'",
+        f"script-src 'self' {_csp_hash(script)}",
+    ).replace(
+        "style-src 'self'",
+        f"style-src 'self' {_csp_hash(style)}",
+    )
+
+
 app = FastAPI(title="Magi API", docs_url=None, redoc_url=None)
 app.include_router(router, prefix="/api/v1")
 
@@ -74,6 +106,9 @@ class NoCacheStaticFiles(StaticFiles):
     ) -> Response:
         response = super().file_response(full_path, stat_result, scope, status_code)
         response.headers["Cache-Control"] = "no-cache"
+        path = Path(full_path)
+        if path.name == "tarot.html":
+            response.headers["Content-Security-Policy"] = _tarot_content_security_policy(path)
         return response
 
 
