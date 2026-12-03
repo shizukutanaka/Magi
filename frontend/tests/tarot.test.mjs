@@ -129,4 +129,14 @@ assert.deepEqual(
   "loadHistory keeps only normal entries when valid and broken entries are mixed",
 );
 
+const sixtyValidEntries = Array.from({ length: 60 }, (_, i) => ({
+  ...validEntry,
+  ts: `2026-12-01T00:00:${String(i).padStart(2, "0")}.000Z`,
+}));
+assert.deepEqual(
+  loadHistoryWith(sixtyValidEntries),
+  sixtyValidEntries.slice(0, 50),
+  "loadHistory returns at most the first 50 valid entries",
+);
+
 console.log(`frontend tarot test passed (${cards.length} cards, ja/en complete)`);
