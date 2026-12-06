@@ -80,6 +80,22 @@ assert.ok(
   guardMatch[1].includes("e.cards.length > 0"),
   "loadHistory must drop entries with an empty cards array",
 );
+assert.ok(
+  guardMatch[1].includes("e.cards.length <= 3"),
+  "loadHistory must drop entries with more than three cards",
+);
+assert.ok(
+  guardMatch[1].includes('typeof e.ts === "string"'),
+  "loadHistory must require ts to be a string",
+);
+assert.ok(
+  guardMatch[1].includes("Number.isFinite(Date.parse(e.ts))"),
+  "loadHistory must drop entries whose ts is not a parseable date",
+);
+assert.ok(
+  guardMatch[1].includes('e.mode === "one"') && guardMatch[1].includes('e.mode === "three"'),
+  "loadHistory must only keep one-card and three-card modes",
+);
 
 const loadHistorySource = `function loadHistory(){${guardMatch[1]}
 }`;
@@ -113,6 +129,39 @@ for (const [badCards, label] of [
     `loadHistory drops an entry with ${label}`,
   );
 }
+
+const entryWithoutTs = { ...validEntry };
+delete entryWithoutTs.ts;
+for (const [badEntry, label] of [
+  [
+    { ...validEntry, cards: [validCard, validCard, validCard, validCard] },
+    "more than three cards",
+  ],
+  [{ ...validEntry, ts: "not-a-date" }, "an invalid ts string"],
+  [entryWithoutTs, "a missing ts"],
+  [{ ...validEntry, mode: "bogus" }, "an unknown mode"],
+]) {
+  assert.deepEqual(
+    loadHistoryWith([badEntry]),
+    [],
+    `loadHistory drops an entry with ${label}`,
+  );
+}
+
+const validThreeEntry = {
+  ...validEntry,
+  mode: "three",
+  cards: [
+    { key: cards[0].key, rev: false },
+    { key: cards[1].key, rev: true },
+    { key: cards[2].key, rev: false },
+  ],
+};
+assert.deepEqual(
+  loadHistoryWith([validThreeEntry]),
+  [validThreeEntry],
+  "loadHistory keeps a normal three-card entry",
+);
 
 assert.deepEqual(
   loadHistoryWith([validEntry]),
