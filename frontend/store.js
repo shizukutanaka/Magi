@@ -75,12 +75,26 @@ export function deriveSubjectToken(scope, input) {
   return sha256(message);
 }
 
+function normalizeHistoryEntry(item) {
+  const normalized = { ...item };
+  for (const field of ["engine_name", "tradition", "summary", "generated_at"]) {
+    if (normalized[field] !== undefined && typeof normalized[field] !== "string") {
+      normalized[field] = "";
+    }
+  }
+  if (normalized.score !== null && normalized.score !== undefined && !Number.isFinite(normalized.score)) {
+    normalized.score = null;
+  }
+  return normalized;
+}
+
 export function loadHistory() {
   try {
     const history = JSON.parse(readItem(HISTORY_KEY) || "[]");
     return Array.isArray(history)
       ? history
           .filter((item) => item !== null && typeof item === "object" && !Array.isArray(item))
+          .map(normalizeHistoryEntry)
           .slice(0, HISTORY_LIMIT)
       : [];
   } catch {
