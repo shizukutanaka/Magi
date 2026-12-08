@@ -67,6 +67,27 @@ history = loadHistory();
 assert.deepEqual(history[1], legacy);
 assert.deepEqual(history.map((item) => item.seed), ["fresh", undefined, "existing"]);
 
+const malformed = entry("malformed", {
+  engine_name: 123,
+  tradition: {},
+  summary: ["s1", "s2"],
+  score: {},
+  generated_at: {},
+});
+const intact = entry("intact");
+reset([malformed, legacy, intact]);
+history = loadHistory();
+assert.deepEqual(history.map((item) => item.seed), ["malformed", undefined, "intact"]);
+assert.equal(history[0].engine_name, "");
+assert.equal(history[0].tradition, "");
+assert.equal(history[0].summary, "");
+assert.equal(history[0].score, null);
+assert.equal(history[0].generated_at, "");
+assert.equal(history[0].engine_id, "tarot");
+assert.equal(history[0].url, "https://example.test/malformed");
+assert.deepEqual(history[1], legacy);
+assert.deepEqual(history[2], intact);
+
 reset([]);
 for (let index = 0; index < 101; index += 1) addHistory(entry(`seed-${index}`));
 history = loadHistory();
