@@ -62,12 +62,20 @@ export function getSubjectKey() {
   return memorySubjectKey;
 }
 
+// バックエンドの normalize_question と同じ正規化。シード側は同等な問い
+// （全角・大文字・空白の揺れ）を同じ問いとして扱うため、トークン側でも
+// 生の問いを使うと、その保証がブラウザ経路では黙って崩れてしまう。
+// 氏名・生年月日はシード側も原文のまま使うので、ここでも変えない。
+function normalizeQuestion(question) {
+  return (question ?? "").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 export function deriveSubjectToken(scope, input) {
   const message = [
     getSubjectKey(),
     scope,
     input.target_date ?? "",
-    input.question ?? "",
+    normalizeQuestion(input.question),
     input.birth_date ?? "",
     input.full_name ?? "",
     input.options?.spread ?? "",
