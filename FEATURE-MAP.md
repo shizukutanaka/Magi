@@ -58,7 +58,18 @@
 
 実測例（`target_date=2026-01-01`、`question=仕事の進め方を考えたい`、`subject_key=demo`、`lang=ja`）：seed は `4821dfa748d57d093687acbf20d04e621fc12423a7916cd6d509137a370581ad`、3枚引きでセクション順は `過去` → `問いについて（仕事）` → `現在` → `未来` → `助言`、`score` は `null` だった。
 
-### 2.3 履歴（メインアプリ）
+### 2.3 今日の1枚（日次習慣枠）
+
+| 利用者から見た機能 | 到達方法（画面・API・操作） | 識別子 |
+|---|---|---|
+| 今日の1枚 | トップを開く（共有URLでない場合）。その日の日付で固定された1枚がフォームの上に自動表示される | `#daily-card`、`#daily-body`、`loadDaily()`、`renderDaily()`、スコープ `tarot-daily`、スプレッド `one-card` |
+| 日次の記録 | 今日の1枚が表示されると、その日付・シード・カードがブラウザ内に記録される（鑑定履歴とは別キー） | `recordDaily()`、`loadDailyRecords()`、localStorage key `magi.daily`、上限366日 |
+| 連続・累計日数 | 今日の1枚の節に「連続 N 日・これまでの記録 M 日」を表示 | `#daily-stats`、`dailyStats()` |
+| 取得失敗時 | その節にだけ案内を出し、自由な鑑定は妨げない | i18n key `daily.unavailable` |
+
+設計の正本は `docs/daily-habit-design.md`。日次は通常の鑑定API（`POST /api/v1/readings`、spread `one-card`）の使い方の1つであり、専用エンドポイントはない。削除済みの `/api/v1/readings/daily` は復活させていない。
+
+### 2.4 履歴（メインアプリ）
 
 | 利用者から見た機能 | 到達方法（画面・API・操作） | 識別子 |
 |---|---|---|
@@ -71,7 +82,7 @@
 
 ブラウザ識別用の内部キーは localStorage `magi.subject_key` に保存される。`crypto.randomUUID()` がない環境では乱数16バイトのhexへ落ちる。言語設定は localStorage `magi.lang` に保存される。
 
-### 2.4 共有URL・シード・画像共有
+### 2.5 共有URL・シード・画像共有
 
 | 利用者から見た機能 | 到達方法（画面・API・操作） | 識別子 |
 |---|---|---|
@@ -118,7 +129,7 @@ http://localhost:8000/#engine=tarot&date=2026-01-01&q=<url-encoded question>&spr
 | 条件 | 実測/コード上の応答 | 識別子 |
 |---|---|---|
 | `engine_id` が未登録（例: `iching`） | 404。detail は `Unknown engine: <id>` | `UnknownEngineError`、`_cast()` |
-| タロットの `options.spread` が `three-card` / `celtic-cross` 以外 | 422。detail は言語別の「未知のスプレッドです。」/ `Unknown spread.` | `UnknownSpreadError`、i18n key `error.unknown_spread` |
+| タロットの `options.spread` が `three-card` / `celtic-cross` / `one-card` 以外 | 422。detail は言語別の「未知のスプレッドです。」/ `Unknown spread.` | `UnknownSpreadError`、i18n key `error.unknown_spread` |
 | 必須入力不足（エンジンに必須項目がある場合） | 422。detail object `{"missing_fields": [...]}` | `MissingFieldsError` |
 | 入力サイズ超過・型不正 | 422（Pydantic） | `ReadingRequest`、`DivinationInput` |
 | レートリミット超過 | 429、`Retry-After` ヘッダ | `RateLimiter`、`rate_limit()`、i18n key `error.rate_limited` |

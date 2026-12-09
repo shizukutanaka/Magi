@@ -3,6 +3,7 @@
 MESSAGES = {
     "engine.tarot.name": "タロット",
     "engine.tarot.tradition": "西洋",
+    "position.tarot.today": "今日のカード",
     "position.tarot.past": "過去",
     "position.tarot.present": "現在",
     "position.tarot.future": "未来",

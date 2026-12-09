@@ -28,6 +28,17 @@ def test_engine_reading_schema(engine_id):
     assert len(reading.sections) >= 3
 
 
+def test_tarot_one_card_spread_draws_one_deterministic_card():
+    engine = get_engine("tarot")
+    inp = DivinationInput(target_date=date(2026, 3, 4), options={"spread": "one-card"})
+    reading = engine.cast(inp, SeededRandom(build_seed("daily", engine.id, inp)))
+    assert len(reading.drawn) == 1
+    assert reading.drawn[0].position == "今日のカード"
+    again = engine.cast(inp, SeededRandom(build_seed("daily", engine.id, inp)))
+    assert again.seed == reading.seed
+    assert again.drawn == reading.drawn
+
+
 @pytest.mark.parametrize("engine_id", ENGINE_IDS)
 def test_required_fields_are_enforced(engine_id):
     engine = get_engine(engine_id)
