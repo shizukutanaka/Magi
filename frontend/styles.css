@@ -171,6 +171,7 @@ textarea {
 }
 
 .reading-card,
+.daily-card,
 .history-item {
   background: var(--panel);
   border: 1px solid var(--line);

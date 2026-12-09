@@ -13,7 +13,7 @@ globalThis.localStorage = {
   },
 };
 
-const { addHistory, historyUrl, loadHistory } = await import("../store.js");
+const { addHistory, dailyStats, historyUrl, loadDailyRecords, loadHistory, recordDaily } = await import("../store.js");
 
 function entry(seed, overrides = {}) {
   return {
@@ -114,5 +114,64 @@ assert.equal(historyUrl("javascript:alert(1)"), null);
 assert.equal(historyUrl("data:text/html,x"), null);
 for (const value of [42, null, undefined, {}]) assert.equal(historyUrl(value), null);
 assert.equal(historyUrl("/foo"), null);
+
+function dailyEntry(date, overrides = {}) {
+  return {
+    date,
+    seed: `seed-${date}`,
+    card_key: "the-fool",
+    card_name: "愚者",
+    reversed: false,
+    ...overrides,
+  };
+}
+
+function resetDaily(records) {
+  if (records === undefined) values.delete("magi.daily");
+  else values.set("magi.daily", JSON.stringify(records));
+}
+
+resetDaily(undefined);
+assert.deepEqual(loadDailyRecords(), []);
+assert.equal(recordDaily(dailyEntry("2026-09-02")), true);
+assert.equal(recordDaily(dailyEntry("2026-09-01")), true);
+assert.equal(recordDaily(dailyEntry("2026-09-03", { reversed: true })), true);
+let daily = loadDailyRecords();
+assert.deepEqual(daily.map((item) => item.date), ["2026-09-01", "2026-09-02", "2026-09-03"]);
+assert.deepEqual(dailyStats(daily, "2026-09-03"), { total: 3, streak: 3 });
+
+// 同じ日付は1件に保たれる
+assert.equal(recordDaily(dailyEntry("2026-09-03", { card_name: "魔術師" })), true);
+daily = loadDailyRecords();
+assert.equal(daily.length, 3);
+assert.equal(daily.at(-1).card_name, "魔術師");
+
+// 間が空くと連続は切れる。今日が未記録なら昨日までの連続を返す
+resetDaily([dailyEntry("2026-09-01"), dailyEntry("2026-09-02"), dailyEntry("2026-09-04")]);
+daily = loadDailyRecords();
+assert.deepEqual(dailyStats(daily, "2026-09-04"), { total: 3, streak: 1 });
+assert.deepEqual(dailyStats(daily, "2026-09-05"), { total: 3, streak: 1 });
+assert.deepEqual(dailyStats(daily, "2026-09-06"), { total: 3, streak: 0 });
+
+// 月をまたいでも連続を正しく数える
+resetDaily([dailyEntry("2026-09-30"), dailyEntry("2026-10-01")]);
+assert.deepEqual(dailyStats(loadDailyRecords(), "2026-10-01"), { total: 2, streak: 2 });
+
+// 壊れた保存値・日付でない項目は読み捨てる
+values.set("magi.daily", "{broken");
+assert.deepEqual(loadDailyRecords(), []);
+resetDaily([dailyEntry("2026-09-01"), { date: "not-a-date" }, null, "x"]);
+assert.deepEqual(loadDailyRecords().map((item) => item.date), ["2026-09-01"]);
+
+// 上限を超えたら古い日付から落とす
+resetDaily(undefined);
+for (let offset = 0; offset < 400; offset += 1) {
+  const date = new Date(Date.UTC(2025, 0, 1 + offset)).toISOString().slice(0, 10);
+  recordDaily(dailyEntry(date));
+}
+daily = loadDailyRecords();
+assert.equal(daily.length, 366);
+assert.equal(daily[0].date, "2025-02-04");
+assert.equal(daily.at(-1).date, "2026-02-04");
 
 console.log("store history tests passed");

@@ -8,7 +8,7 @@ from app.divination.registry import register
 from app.divination.seed import SeededRandom
 from app.i18n import Lang, t
 
-ALLOWED_SPREADS = ("three-card", "celtic-cross")
+ALLOWED_SPREADS = ("three-card", "celtic-cross", "one-card")
 
 
 class TarotEngine:
@@ -22,6 +22,8 @@ class TarotEngine:
         if spread not in ALLOWED_SPREADS:
             raise ValueError(f"unknown tarot spread: {spread}")
         positions = (
+            t(lang, "position.tarot.today"),
+        ) if spread == "one-card" else (
             t(lang, "position.tarot.past"), t(lang, "position.tarot.present"), t(lang, "position.tarot.future")
         ) if spread == "three-card" else (
             t(lang, "position.tarot.current"), t(lang, "position.tarot.challenge"), t(lang, "position.tarot.past"), t(lang, "position.tarot.near_future"),

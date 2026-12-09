@@ -130,6 +130,65 @@ export function clearHistory() {
   }
 }
 
+const DAILY_KEY = "magi.daily";
+const DAILY_LIMIT = 366;
+const DAILY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+// 日次習慣枠（今日の1枚）の記録。鑑定履歴（flow）とは役割が違うため
+// 別のキーに分け、サーバへは送らない。日付はローカル日付の文字列で持つ。
+export function loadDailyRecords() {
+  try {
+    const records = JSON.parse(readItem(DAILY_KEY) || "[]");
+    return Array.isArray(records)
+      ? records.filter(
+          (item) =>
+            item !== null &&
+            typeof item === "object" &&
+            !Array.isArray(item) &&
+            typeof item.date === "string" &&
+            DAILY_DATE_PATTERN.test(item.date),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+// 保存できたかを返す。同じ日付は1件に保ち、直近 DAILY_LIMIT 日分だけ残す。
+export function recordDaily(entry) {
+  const record = {
+    date: entry.date,
+    seed: entry.seed,
+    card_key: entry.card_key,
+    card_name: entry.card_name,
+    reversed: Boolean(entry.reversed),
+  };
+  const records = loadDailyRecords().filter((item) => item.date !== record.date);
+  records.push(record);
+  records.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return writeItem(DAILY_KEY, JSON.stringify(records.slice(-DAILY_LIMIT)));
+}
+
+function dayNumber(dateString) {
+  const [year, month, day] = dateString.split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+// 累計日数と連続日数。今日が未記録なら昨日までの連続を現在の連続とする。
+export function dailyStats(records, todayString) {
+  const days = new Set(
+    records.map((item) => dayNumber(item.date)).filter((value) => Number.isFinite(value)),
+  );
+  let cursor = dayNumber(todayString);
+  if (!days.has(cursor)) cursor -= 1;
+  let streak = 0;
+  while (days.has(cursor)) {
+    streak += 1;
+    cursor -= 1;
+  }
+  return { total: days.size, streak };
+}
+
 export function exportHistory() {
   const blob = new Blob([JSON.stringify(loadHistory(), null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);

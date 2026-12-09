@@ -2,12 +2,13 @@ import { createReading } from "./api.js";
 import { shareCardImage } from "./card.js";
 import { resolveBrowserLanguage, setLanguage, setPageTitle, translate } from "./i18n.js";
 import { inputFromShareParams, isUnsupportedShare, readShareParams, shareUrl, TAROT_ENGINE_ID } from "./share.js";
-import { addHistory, clearHistory, deriveSubjectToken, exportHistory, historyUrl, loadHistory } from "./store.js";
+import { addHistory, clearHistory, dailyStats, deriveSubjectToken, exportHistory, historyUrl, loadDailyRecords, loadHistory, recordDaily } from "./store.js";
 
 const state = {
   activeReadingSubject: null,
   activeInput: null,
   activeReading: null,
+  dailyDate: null,
   lang: "ja",
 };
 
@@ -219,6 +220,53 @@ async function runReading(input = inputFromForm(), subjectToken) {
   }
 }
 
+// 日次習慣枠: 日付シードで決まる「今日の1枚」。自由な鑑定（flow）とは
+// スコープを分けたトークンで引き、記録は専用の stock にだけ残す。
+function renderDaily(reading, dateString) {
+  const section = document.querySelector("#daily-card");
+  const body = document.querySelector("#daily-body");
+  const statsLine = document.querySelector("#daily-stats");
+  section.hidden = false;
+  body.replaceChildren();
+  statsLine.textContent = "";
+  const drawn = reading.drawn?.[0];
+  if (!drawn) {
+    body.append(element("p", translate("daily.unavailable"), "privacy-note"));
+    return;
+  }
+  const marker = drawn.reversed ? translate("result.reversed") : "";
+  body.append(
+    element("p", `${drawn.name}${marker}`, "daily-card-name"),
+    element("p", reading.summary),
+  );
+  recordDaily({
+    date: dateString,
+    seed: reading.seed,
+    card_key: drawn.key,
+    card_name: drawn.name,
+    reversed: drawn.reversed,
+  });
+  const stats = dailyStats(loadDailyRecords(), today());
+  statsLine.textContent = `${translate("daily.streak", { days: stats.streak })} · ${translate("daily.total", { days: stats.total })}`;
+  state.dailyDate = dateString;
+}
+
+async function loadDaily() {
+  const dateString = today();
+  const input = { target_date: dateString, options: { spread: "one-card" } };
+  try {
+    const token = deriveSubjectToken("tarot-daily", input);
+    const reading = await createReading({ engine_id: TAROT_ENGINE_ID, input, subject_key: token, lang: state.lang });
+    renderDaily(reading, dateString);
+  } catch {
+    const section = document.querySelector("#daily-card");
+    const body = document.querySelector("#daily-body");
+    section.hidden = false;
+    body.replaceChildren(element("p", translate("daily.unavailable"), "privacy-note"));
+    document.querySelector("#daily-stats").textContent = "";
+  }
+}
+
 function renderHistory() {
   const list = document.querySelector("#history-list");
   list.replaceChildren();
@@ -273,6 +321,9 @@ async function changeLanguage(lang) {
   if (state.activeReading && state.activeInput) {
     await runReading(state.activeInput, state.activeReadingSubject);
   }
+  if (state.dailyDate) {
+    await loadDaily();
+  }
 }
 
 async function init() {
@@ -295,6 +346,8 @@ async function init() {
     const deepLinkSubject = rawSubject ? rawSubject : undefined;
     await runReading(sharedInput, deepLinkSubject);
     if (!deepLinkSubject && state.activeReading) setStatus(translate("status.share_incomplete"));
+  } else {
+    loadDaily();
   }
 }
 

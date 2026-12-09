@@ -3,6 +3,7 @@
 MESSAGES = {
     "engine.tarot.name": "Tarot",
     "engine.tarot.tradition": "Western",
+    "position.tarot.today": "Today's card",
     "position.tarot.past": "Past",
     "position.tarot.present": "Present",
     "position.tarot.future": "Future",
