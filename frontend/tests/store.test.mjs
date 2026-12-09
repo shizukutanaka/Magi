@@ -13,7 +13,7 @@ globalThis.localStorage = {
   },
 };
 
-const { addHistory, dailyStats, historyUrl, loadDailyRecords, loadHistory, recordDaily } = await import("../store.js");
+const { addHistory, dailyStats, deriveSubjectToken, historyUrl, loadDailyRecords, loadHistory, recordDaily } = await import("../store.js");
 
 function entry(seed, overrides = {}) {
   return {
@@ -173,5 +173,33 @@ daily = loadDailyRecords();
 assert.equal(daily.length, 366);
 assert.equal(daily[0].date, "2025-02-04");
 assert.equal(daily.at(-1).date, "2026-02-04");
+
+// トークンはバックエンドの normalize_question と同じ正規化を通す。
+// 同等な問い（全角・大文字・空白の揺れ）は同じトークンになり、
+// 正規形の問いと問いなしのトークンは従来どおり変わらない。
+values.set("magi.subject_key", "test-subject");
+const tokenBase = { target_date: "2026-01-02", options: { spread: "three-card" } };
+const canonicalToken = deriveSubjectToken("tarot", { ...tokenBase, question: "abc" });
+assert.equal(canonicalToken, "14ca9da08835591c6d648a4a3f6b82616dd3477f9c846da75172ef9e4a71767a");
+for (const variant of ["  ＡＢＣ  ", "ABC", "ＡＢＣ", " abc "]) {
+  assert.equal(deriveSubjectToken("tarot", { ...tokenBase, question: variant }), canonicalToken);
+}
+assert.equal(
+  deriveSubjectToken("tarot", { ...tokenBase, question: "a b  c" }),
+  deriveSubjectToken("tarot", { ...tokenBase, question: "a b c" }),
+);
+assert.notEqual(deriveSubjectToken("tarot", { ...tokenBase, question: "abd" }), canonicalToken);
+assert.equal(
+  deriveSubjectToken("tarot", { ...tokenBase }),
+  "1d57c34de7b63cadcfe1fe0468cbb2b45e1f3dd32c349464f6f07c12a5b55ee0",
+);
+assert.equal(
+  deriveSubjectToken("tarot", { ...tokenBase, question: "   " }),
+  deriveSubjectToken("tarot", { ...tokenBase }),
+);
+assert.equal(
+  deriveSubjectToken("tarot-daily", { target_date: "2026-01-02", options: { spread: "one-card" } }),
+  "fa1cff4bbff37c200768c60af21e85dc6107b27e7a934c04453db83db946abea",
+);
 
 console.log("store history tests passed");
