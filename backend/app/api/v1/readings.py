@@ -1,10 +1,10 @@
 """Reading endpoints."""
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.ratelimit import rate_limit
-from app.divination.base import DivinationInput
+from app.divination.base import DivinationInput, reject_lone_surrogates
 from app.divination.registry import UnknownEngineError
 from app.divination.service import (
     MissingFieldsError,
@@ -21,6 +21,14 @@ class ReadingRequest(BaseModel):
     input: DivinationInput
     subject_key: str = Field(default="anonymous", min_length=1, max_length=64)
     lang: str | None = None
+
+    @field_validator("engine_id", "subject_key")
+    @classmethod
+    def _reject_surrogate_text(cls, value: str) -> str:
+        # engine_id は未知の場合に 404 の detail へそのまま埋め込まれ、
+        # subject_key はシード生成で UTF-8 符号化される。どちらも境界で
+        # 弾かないとローンサロゲートが理由のない 500 を引き起こす。
+        return reject_lone_surrogates(value)
 
 
 def _cast(
@@ -47,4 +55,3 @@ def create_reading(
 ):
     lang = resolve_lang(payload.lang, accept_language)
     return _cast(payload.engine_id, payload.input, payload.subject_key, lang)
-

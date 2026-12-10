@@ -10,6 +10,9 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 from starlette.types import Scope
@@ -81,6 +84,36 @@ def _tarot_content_security_policy(tarot_path: Path) -> str:
 
 app = FastAPI(title="Magi API", docs_url=None, redoc_url=None)
 app.include_router(router, prefix="/api/v1")
+
+
+def _sanitize_error_value(value: object, depth: int = 0) -> object:
+    """検証エラーの detail を、応答として描画できる形に整える。
+
+    既定のハンドラはエラー対象の入力値をそのまま detail に埋め込むため、
+    ローンサロゲートを含む文字列や極端に深い入れ子が入力に混ざると、
+    422 を返すはずの経路自体が符号化・再帰の失敗で 500 になってしまう。
+    ここでは文字列のサロゲートを置換文字へ落とし、深さに上限を付けて
+    から描画する（入力値の反響は診断用であり、原形の保持は要らない）。
+    """
+    if isinstance(value, str):
+        return value.encode("utf-8", "replace").decode("utf-8")
+    if depth >= 10:
+        return "<...>"
+    if isinstance(value, dict):
+        return {
+            _sanitize_error_value(key, depth + 1): _sanitize_error_value(item, depth + 1) for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_error_value(item, depth + 1) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # 先に深さ上限つきで整えてから符号化する。逆順だと、入れ子の深い
+    # 入力値の反響を jsonable_encoder 自身が再帰で辿って落ちる。
+    detail = jsonable_encoder(_sanitize_error_value(exc.errors()))
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.middleware("http")
