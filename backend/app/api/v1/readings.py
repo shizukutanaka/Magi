@@ -17,7 +17,7 @@ router = APIRouter(tags=["readings"])
 
 
 class ReadingRequest(BaseModel):
-    engine_id: str
+    engine_id: str = Field(max_length=64)
     input: DivinationInput
     subject_key: str = Field(default="anonymous", min_length=1, max_length=64)
     lang: str | None = None

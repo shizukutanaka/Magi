@@ -65,6 +65,48 @@ def test_validation_error_detail_keeps_its_shape():
     assert detail[0]["loc"] == ["body", "input", "question"]
 
 
+def test_engine_id_over_64_chars_is_rejected_with_422():
+    # engine_id は未知の場合に 404 detail へ全文反響されるため、
+    # 他のテキスト入力（question 200 / full_name 100 / options 64）と
+    # 揃えて上限を設ける。境界は subject_key と同じ 64 字。
+    response = client.post(
+        "/api/v1/readings",
+        json={
+            "engine_id": "x" * 65,
+            "input": {"target_date": "2026-12-10"},
+            "subject_key": "probe",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_engine_id_exactly_64_chars_is_still_404_with_echo():
+    engine_id = "x" * 64
+    response = client.post(
+        "/api/v1/readings",
+        json={
+            "engine_id": engine_id,
+            "input": {"target_date": "2026-12-10"},
+            "subject_key": "probe",
+        },
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == f"Unknown engine: {engine_id}"
+
+
+def test_tarot_reading_still_succeeds():
+    response = client.post(
+        "/api/v1/readings",
+        json={
+            "engine_id": "tarot",
+            "input": {"target_date": "2026-12-10"},
+            "subject_key": "probe",
+        },
+    )
+    assert response.status_code == 200
+    assert "seed" in response.json()
+
+
 def test_astral_plane_question_is_valid_and_deterministic():
     payload = {
         "engine_id": "tarot",
