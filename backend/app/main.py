@@ -92,11 +92,14 @@ def _sanitize_error_value(value: object, depth: int = 0) -> object:
     既定のハンドラはエラー対象の入力値をそのまま detail に埋め込むため、
     ローンサロゲートを含む文字列や極端に深い入れ子が入力に混ざると、
     422 を返すはずの経路自体が符号化・再帰の失敗で 500 になってしまう。
-    ここでは文字列のサロゲートを置換文字へ落とし、深さに上限を付けて
-    から描画する（入力値の反響は診断用であり、原形の保持は要らない）。
+    ここでは文字列のサロゲートを置換文字へ落とし、深さに上限を付け、
+    さらに長い文字列は先頭 200 字で切り詰めてから描画する（入力値の
+    反響は診断用であり、原形の保持は要らない。切り詰めのない応答は
+    巨大入力を全文反響して帯域を浪費する）。
     """
     if isinstance(value, str):
-        return value.encode("utf-8", "replace").decode("utf-8")
+        replaced = value.encode("utf-8", "replace").decode("utf-8")
+        return replaced[:200] + "…" if len(replaced) > 200 else replaced
     if depth >= 10:
         return "<...>"
     if isinstance(value, dict):
