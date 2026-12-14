@@ -128,3 +128,54 @@ def test_cli_unknown_engine_is_error(capsys):
     assert exit_code == 2
     assert "未知の流派" in captured.err
     assert "Traceback" not in captured.err
+
+
+def test_cli_overlong_engine_is_rejected_without_full_echo(capsys):
+    engine = "x" * 100_000
+    exit_code = main([share_url(engine=engine, date="2026-01-01")])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "engineパラメータは64字以内" in captured.err
+    assert engine not in captured.err
+    assert len(captured.err) < 1000
+    assert "Traceback" not in captured.err
+
+
+def test_cli_overlong_subject_key_is_rejected(capsys):
+    subject_key = "k" * 65
+    exit_code = main([share_url(engine="tarot", date="2026-01-01", s=subject_key)])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "sパラメータは64字以内" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_cli_exactly_64_char_engine_is_unknown_not_length_error(capsys):
+    engine = "x" * 64
+    exit_code = main([share_url(engine=engine, date="2026-01-01")])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert f"未知の流派です: {engine}" in captured.err
+    assert "64字以内" not in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_cli_exactly_64_char_subject_key_is_accepted(capsys):
+    url = share_url(engine="tarot", date="2026-01-01", s="k" * 64)
+    exit_code = main([url, "--json"])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert json.loads(captured.out)["seed"]
+    assert captured.err == ""
+
+
+@pytest.mark.parametrize("param", ["engine", "s"])
+def test_cli_lone_surrogate_share_params_are_rejected_without_traceback(capsys, param):
+    params = {"engine": "tarot", "date": "2026-01-01", "s": "surrogate-probe"}
+    params[param] = "\ud800"
+    query = "&".join(f"{key}={value}" for key, value in params.items())
+    exit_code = main([f"https://example.test/?{query}"])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "不正なサロゲート" in captured.err
+    assert "Traceback" not in captured.err

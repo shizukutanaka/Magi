@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 from pydantic import ValidationError
 
-from app.divination.base import DivinationInput, Reading
+from app.divination.base import DivinationInput, Reading, reject_lone_surrogates
 from app.divination.registry import UnknownEngineError
 from app.divination.service import (
     MissingFieldsError,
@@ -24,6 +24,15 @@ def _query_values(share_url: str) -> dict[str, str]:
     if not query and "=" in parsed.path:
         query = parsed.path.lstrip("?")
     return {key: values[0] for key, values in parse_qs(query, keep_blank_values=True).items()}
+
+
+MAX_SHARE_PARAM_LENGTH = 64
+
+
+def _validate_share_text(value: str, param: str) -> str:
+    if len(value) > MAX_SHARE_PARAM_LENGTH:
+        raise ValueError(f"共有URLの{param}パラメータは64字以内である必要があります。")
+    return reject_lone_surrogates(value)
 
 
 def _input_from_query(params: dict[str, str]) -> DivinationInput:
@@ -79,6 +88,8 @@ def main(argv: list[str] | None = None) -> int:
         engine_id = params.get("engine")
         if not engine_id:
             raise ValueError("共有URLにengineが指定されていません。")
+        engine_id = _validate_share_text(engine_id, "engine")
+        subject_key = _validate_share_text(subject_key, "s")
         reading = cast_reading(engine_id, inp, subject_key, lang)
     except UnknownEngineError:
         print(f"未知の流派です: {params.get('engine', '')}", file=sys.stderr)
