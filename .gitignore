@@ -16,3 +16,9 @@ __pycache__/
 *.secret
 # desktop launcher build output
 desktop/dist/
+# standalone backend build artifacts
+backend/.venv/
+backend/.venv-standalone/
+backend/build/
+backend/dist/
+desktop/resources/

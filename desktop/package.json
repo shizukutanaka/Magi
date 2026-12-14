@@ -3,7 +3,7 @@
   "productName": "Magi",
   "version": "0.1.0",
   "private": true,
-  "description": "自分で起動した Magi（self-host）を開くだけのデスクトップ用ランチャー",
+  "description": "バックエンドを同梱した単体で動く Magi デスクトップアプリ",
   "license": "MIT",
   "author": "shizukutanaka",
   "homepage": "https://github.com/shizukutanaka/Magi",
@@ -11,7 +11,10 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-builder --publish never"
+    "dist": "electron-builder --publish never",
+    "build:backend": "node ../scripts/build-backend.js",
+    "prestart": "npm run build:backend",
+    "predist": "npm run build:backend"
   },
   "devDependencies": {
     "electron": "44.11.3",
@@ -23,6 +26,7 @@
     "artifactName": "Magi-Desktop-${version}-${os}-${arch}.${ext}",
     "files": [
       "main.js",
+      "backend-process.js",
       "policy.js",
       "launcher-page.js",
       "package.json"
@@ -42,6 +46,16 @@
     "linux": {
       "target": "AppImage",
       "category": "Utility"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "resources/backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "electronDist": "node_modules/electron/dist"
   }
 }
