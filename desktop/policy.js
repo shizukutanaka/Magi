@@ -1,6 +1,5 @@
 'use strict';
 
-const DEFAULT_SERVER_URL = 'http://localhost:8000';
 const LAUNCHER_SCHEME = 'magi-launcher';
 const LAUNCHER_ORIGIN = `${LAUNCHER_SCHEME}://launcher`;
 const HEALTH_TIMEOUT_MS = 3000;
@@ -13,27 +12,13 @@ function parseUrl(value) {
   }
 }
 
-// 接続先は http(s) のオリジンだけを受け付ける（パス・クエリ・資格情報は持たせない）。
-function normalizeServerUrl(input) {
-  const text = typeof input === 'string' ? input.trim() : '';
-  if (!text) return { ok: false, error: '接続先が空です。' };
-  const url = parseUrl(text);
-  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
-    return { ok: false, error: '接続先は http:// または https:// で始まる URL を指定してください。' };
-  }
-  if (url.username || url.password) {
-    return { ok: false, error: '接続先の URL にユーザー名やパスワードを含めないでください。' };
-  }
-  return { ok: true, origin: url.origin };
-}
-
 // allow: そのまま遷移 / external: 既定ブラウザで開く / block: 何もしない
 function classifyNavigation(target, serverOrigin) {
   const url = parseUrl(target);
   if (!url) return 'block';
   if (url.protocol === `${LAUNCHER_SCHEME}:` && url.host === 'launcher') return 'allow';
   if (url.protocol === 'http:' || url.protocol === 'https:') {
-    return url.origin === serverOrigin ? 'allow' : 'external';
+    return serverOrigin && url.origin === serverOrigin ? 'allow' : 'external';
   }
   return 'block';
 }
@@ -50,10 +35,10 @@ function describeHealthError(error) {
   const code = error && error.cause && error.cause.code;
   switch (code) {
     case 'ECONNREFUSED':
-      return '接続を拒否されました。Magi が起動していないか、ポート番号が違う可能性があります。';
+      return '接続を拒否されました。内蔵バックエンドの起動が完了していない可能性があります。';
     case 'ENOTFOUND':
     case 'EAI_AGAIN':
-      return 'ホスト名を解決できませんでした。接続先の綴りを確認してください。';
+      return 'ホスト名を解決できませんでした。';
     case 'ECONNRESET':
       return '接続が途中で切断されました。';
     case 'EHOSTUNREACH':
@@ -89,17 +74,15 @@ async function checkHealth(origin, fetchImpl = fetch) {
     body = null;
   }
   if (!body || body.status !== 'ok') {
-    return { ok: false, reason: '/health の応答が Magi のものではありません。接続先が別のサービスを指している可能性があります。' };
+    return { ok: false, reason: '/health の応答が Magi のものではありません。' };
   }
   return { ok: true };
 }
 
 module.exports = {
-  DEFAULT_SERVER_URL,
   LAUNCHER_SCHEME,
   LAUNCHER_ORIGIN,
   HEALTH_TIMEOUT_MS,
-  normalizeServerUrl,
   classifyNavigation,
   classifyNewWindow,
   describeHealthError,
