@@ -35,18 +35,63 @@ def _validate_share_text(value: str, param: str) -> str:
     return reject_lone_surrogates(value)
 
 
-def _input_from_query(params: dict[str, str]) -> DivinationInput:
+_SHARE_PARAMS = {
+    "target_date": "date",
+    "question": "q",
+    "birth_date": "birth",
+    "full_name": "name",
+    "options": "spread",
+}
+
+
+def _parse_share_date(value: str) -> date:
     try:
-        options = {"spread": params["spread"]} if params.get("spread") else {}
+        return date.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("共有URLの日付を解釈できません。") from exc
+
+
+def _share_validation_message(exc: ValidationError) -> str:
+    messages = []
+    for error in exc.errors(include_url=False, include_context=True):
+        location = error.get("loc") or ()
+        param = _SHARE_PARAMS.get(str(location[0]) if location else "")
+        if param is None:
+            messages.append("共有URLの入力が不正です。")
+            continue
+
+        error_type = error.get("type")
+        if error_type == "string_too_long":
+            max_length = (error.get("ctx") or {}).get("max_length")
+            if max_length is None:
+                messages.append(f"共有URLの{param}パラメータが長すぎます。")
+            else:
+                messages.append(f"共有URLの{param}パラメータは{max_length}字以内である必要があります。")
+        elif error_type == "missing":
+            messages.append(f"共有URLに必要な{param}パラメータがありません。")
+        elif error_type in {"greater_than", "greater_than_equal", "less_than", "less_than_equal", "multiple_of"}:
+            messages.append(f"共有URLの{param}パラメータが許可された範囲外です。")
+        elif error_type in {"string_unicode", "value_error"}:
+            messages.append(f"共有URLの{param}パラメータに不正な文字が含まれています。")
+        else:
+            messages.append(f"共有URLの{param}パラメータが不正です。")
+    return " / ".join(dict.fromkeys(messages)) or "共有URLの入力が不正です。"
+
+
+def _input_from_query(params: dict[str, str]) -> DivinationInput:
+    target_date = _parse_share_date(params.get("date") or date.today().isoformat())
+    birth_date = _parse_share_date(params["birth"]) if params.get("birth") else None
+    options = {"spread": params["spread"]} if params.get("spread") else {}
+    try:
         return DivinationInput(
-            target_date=date.fromisoformat(params.get("date") or date.today().isoformat()),
+            target_date=target_date,
             question=params.get("q") or None,
-            birth_date=date.fromisoformat(params["birth"]) if params.get("birth") else None,
+            birth_date=birth_date,
             full_name=params.get("name") or None,
             options=options,
         )
-    except (TypeError, ValueError) as exc:
-        raise ValueError("共有URLの日付を解釈できません。") from exc
+    except ValidationError as exc:
+        raise ValueError(_share_validation_message(exc)) from exc
 
 
 def _print_reading(reading: Reading) -> None:
@@ -105,7 +150,10 @@ def main(argv: list[str] | None = None) -> int:
     except UnknownSpreadError:
         print("未知のスプレッドです。", file=sys.stderr)
         return 2
-    except (ValidationError, ValueError) as exc:
+    except ValidationError as exc:
+        print(_share_validation_message(exc), file=sys.stderr)
+        return 2
+    except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
 
