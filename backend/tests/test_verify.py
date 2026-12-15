@@ -179,3 +179,53 @@ def test_cli_lone_surrogate_share_params_are_rejected_without_traceback(capsys, 
     assert exit_code == 2
     assert "不正なサロゲート" in captured.err
     assert "Traceback" not in captured.err
+
+
+def test_cli_invalid_date_keeps_date_error(capsys):
+    exit_code = main([share_url(engine="tarot", date="not-a-date", s="verify-error")])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "共有URLの日付を解釈できません。" in captured.err
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize(
+    ("param", "value", "expected"),
+    [
+        ("q", "x" * 201, "共有URLのqパラメータは200字以内である必要があります。"),
+        ("name", "x" * 101, "共有URLのnameパラメータは100字以内である必要があります。"),
+        ("spread", "x" * 65, "共有URLのspreadパラメータは64字以内である必要があります。"),
+    ],
+)
+def test_cli_input_length_errors_name_the_failing_share_param(capsys, param, value, expected):
+    params = {"engine": "tarot", "date": "2026-01-01", "s": "verify-error", param: value}
+    exit_code = main([share_url(**params)])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert expected in captured.err
+    assert "共有URLの日付を解釈できません。" not in captured.err
+    assert "validation error" not in captured.err
+    assert "DivinationInput" not in captured.err
+    assert "input_value" not in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_cli_unknown_spread_error_stays_distinct_from_validation_errors(capsys):
+    exit_code = main([share_url(engine="tarot", date="2026-01-01", spread="not-a-spread", s="verify-error")])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "未知のスプレッドです。" in captured.err
+    assert "共有URLの日付を解釈できません。" not in captured.err
+    assert "64字以内" not in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_cli_lone_surrogate_input_param_is_rejected_without_date_confusion(capsys):
+    query = "engine=tarot&date=2026-01-01&s=surrogate-probe&q=\ud800"
+    exit_code = main([f"https://example.test/?{query}"])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert "共有URLのqパラメータに不正な文字が含まれています。" in captured.err
+    assert "共有URLの日付を解釈できません。" not in captured.err
+    assert "validation error" not in captured.err
+    assert "Traceback" not in captured.err
