@@ -193,6 +193,7 @@ def test_cli_invalid_date_keeps_date_error(capsys):
     ("param", "value", "expected"),
     [
         ("q", "x" * 201, "共有URLのqパラメータは200字以内である必要があります。"),
+        ("q", "x" * 10_000, "共有URLのqパラメータは200字以内である必要があります。"),
         ("name", "x" * 101, "共有URLのnameパラメータは100字以内である必要があります。"),
         ("spread", "x" * 65, "共有URLのspreadパラメータは64字以内である必要があります。"),
     ],
@@ -228,4 +229,17 @@ def test_cli_lone_surrogate_input_param_is_rejected_without_date_confusion(capsy
     assert "共有URLのqパラメータに不正な文字が含まれています。" in captured.err
     assert "共有URLの日付を解釈できません。" not in captured.err
     assert "validation error" not in captured.err
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize("param", ["q", "name", "spread"])
+def test_cli_lone_surrogate_text_params_name_the_failing_share_param(capsys, param):
+    query = f"engine=tarot&date=2026-01-01&s=surrogate-probe&{param}=\ud800"
+    exit_code = main([f"https://example.test/?{query}"])
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert f"共有URLの{param}パラメータに不正な文字が含まれています。" in captured.err
+    assert "共有URLの日付を解釈できません。" not in captured.err
+    assert "validation error" not in captured.err
+    assert "DivinationInput" not in captured.err
     assert "Traceback" not in captured.err
