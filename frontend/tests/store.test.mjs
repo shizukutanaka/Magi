@@ -163,6 +163,22 @@ assert.deepEqual(loadDailyRecords(), []);
 resetDaily([dailyEntry("2026-09-01"), { date: "not-a-date" }, null, "x"]);
 assert.deepEqual(loadDailyRecords().map((item) => item.date), ["2026-09-01"]);
 
+// 実在しない暦日は読み捨て、うるう年の 2/29 は実在する年だけ残す
+resetDaily([
+  dailyEntry("2026-02-31"),
+  dailyEntry("2026-13-01"),
+  dailyEntry("2025-02-29"),
+  dailyEntry("2024-02-29"),
+]);
+daily = loadDailyRecords();
+assert.deepEqual(daily.map((item) => item.date), ["2024-02-29"]);
+
+// 不正日付が Date.UTC の繰り上げで実日付と衝突しても total/streak が化けない
+resetDaily([dailyEntry("2026-02-31"), dailyEntry("2026-03-03")]);
+daily = loadDailyRecords();
+assert.deepEqual(daily.map((item) => item.date), ["2026-03-03"]);
+assert.deepEqual(dailyStats(daily, "2026-03-03"), { total: 1, streak: 1 });
+
 // 上限を超えたら古い日付から落とす
 resetDaily(undefined);
 for (let offset = 0; offset < 400; offset += 1) {

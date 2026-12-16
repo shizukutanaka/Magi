@@ -142,6 +142,18 @@ const DAILY_KEY = "magi.daily";
 const DAILY_LIMIT = 366;
 const DAILY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+function isValidDailyDate(dateString) {
+  if (!DAILY_DATE_PATTERN.test(dateString)) return false;
+  const [year, month, day] = dateString.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCFullYear(year);
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 // 日次習慣枠（今日の1枚）の記録。鑑定履歴（flow）とは役割が違うため
 // 別のキーに分け、サーバへは送らない。日付はローカル日付の文字列で持つ。
 export function loadDailyRecords() {
@@ -154,7 +166,7 @@ export function loadDailyRecords() {
             typeof item === "object" &&
             !Array.isArray(item) &&
             typeof item.date === "string" &&
-            DAILY_DATE_PATTERN.test(item.date),
+            isValidDailyDate(item.date),
         )
       : [];
   } catch {
