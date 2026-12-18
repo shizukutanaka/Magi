@@ -1,13 +1,13 @@
 # Magi 機能地図（FEATURE-MAP）
 
 この文書は、曖昧なバグ報告を受けたエージェントが自力で該当機能へ辿り、再現できるようにするための地図である。
-記載は 2026-12-05 にこの worktree の現行コードを読み、FastAPI TestClient と Node の小さな実行で実測した値に基づく。コードに存在しない機能は現行機能として載せていない。
+記載は 2026-12-05 にこの worktree の現行コードを読み、FastAPI TestClient と Node の小さな実行で実測した値に基づく。desktop 節は 2026-12-19 に現行コードの静的確認と desktop の Node テストへ合わせて更新した。コードに存在しない機能は現行機能として載せていない。
 
 **現行の約束（地図の前提）**
 
 - Magi はタロット専用である。公開レジストリにある占術エンジンは `tarot` だけであり、易経・ルーン・おみくじ・西洋占星術・数秘術・干支／四柱推命・マヤ暦ツォルキン・ジオマンシーは現行機能ではない。
 - タロットのシード再現性は不変の約束である。同じ `subject_key`・占術ID・対象日・正規化後の問い・生年月日・氏名・canonicalized options なら、同じシードから同じ抽選を行う。表示言語も同じならレスポンス本文も同じになり、`generated_at` だけは実行時刻なので再現対象外である。
-- 正規の配布形態は self-host（GHCR の公開イメージ＋`docker-compose.yml`）である。`desktop/` は Magi 本体を含まない補助ランチャーであり、単独では占えない。
+- 正規の配布形態は、Python バックエンドを同梱した単体デスクトップアプリである。self-host（GHCR の公開イメージ＋`docker-compose.yml`）は従来の配布形態として残る。
 - サーバは鑑定入力を保存しない。履歴はブラウザの localStorage にだけある。ただしレートリミット用のカウンタはプロセス内メモリに保持される。
 
 **見方**
@@ -27,7 +27,7 @@
 | 公開API | 同じFastAPIプロセスの `/api/v1/...` へHTTPアクセス | `GET /api/v1/systems`、`POST /api/v1/readings`、`GET /health`、`GET /openapi.json` |
 | 共有URLのオフライン検証 | バックエンドで `python -m app.verify '<共有URL>' --expect-seed <seed>` を実行 | `backend/app/verify.py`、`main()`、`_query_values()`、`_input_from_query()` |
 | self-host | リポジトリルートで `docker compose pull && docker compose up -d`、または `docker compose up -d --build` | `docker-compose.yml`、service `magi`、`Dockerfile`、`.github/workflows/publish-image.yml` |
-| デスクトップ用ランチャー | `cd desktop && npm start`、またはビルド済み配布物を起動。自分で起動したサーバへ接続する | `desktop/main.js`、`desktop/policy.js`、`desktop/launcher-page.js`、custom scheme `magi-launcher://launcher` |
+| デスクトップ単体アプリ | `cd desktop && npm start`、またはビルド済み配布物を起動。同梱バックエンドを loopback で起動し、準備完了後に鑑定画面を開く | `desktop/main.js`、`desktop/backend-process.js`、`desktop/policy.js`、`desktop/launcher-page.js`、`backend/app/standalone.py`、custom scheme `magi-launcher://launcher` |
 
 ---
 
@@ -248,26 +248,25 @@ Dockerイメージは `python:3.12-slim` ベースで、`backend/` と `frontend
 
 ---
 
-## 6. デスクトップ版（補助ランチャー）
+## 6. デスクトップ版（単体アプリ）
 
-デスクトップ版は Electron 製の接続ランチャーで、Magi本体・タロットエンジン・鑑定データを同梱しない。利用者は別途 self-host した Magi を起動する必要がある。
+デスクトップ版は Electron 製の単体アプリで、PyInstaller で1実行ファイル化した Python バックエンドを同梱する。`npm start` / `npm run dist` は先に backend executable を `desktop/resources/backend/` へ作り、アプリ起動時にはそれを loopback で起動してから鑑定画面を開く。利用者が別途 self-host したサーバを用意する必要はない。
 
 | 利用者から見た機能 | 到達方法（画面・API・操作） | 識別子 |
 |---|---|---|
-| 既定サーバへ接続 | ランチャー起動。既定は localhost:8000 | `DEFAULT_SERVER_URL = "http://localhost:8000"`、`createWindow()`、`/connect` |
-| 接続前の健全性確認 | 接続時に `/health` を確認 | `checkHealth()`、`HEALTH_TIMEOUT_MS = 3000`、exact body `{"status":"ok"}` |
-| 接続失敗の理由表示 | Magi未起動・名前解決失敗・TLS失敗などでランチャー画面が出る | `renderOfflinePage()`、`describeHealthError()`、custom route `/offline` |
-| 接続先変更 | メニュー「接続 → 接続先を変更…」 | menu label `接続先を変更…`、`/settings`、`renderSettingsPage()`、`normalizeServerUrl()` |
-| 再接続 | メニュー「接続 → 再接続」 | menu label `再接続`、`showLauncherPage("/connect")` |
-| 接続先の保存 | 「保存して接続」。次回起動でも使う | OS userData の `launcher.json`、`loadServerOrigin()`、`saveServerOrigin()` |
-| compose起動手順の表示 | 接続できない画面で compose コマンドを見る | `HOW_TO_START`、表示コマンド `docker compose pull` / `docker compose up -d` |
-| Magiを専用ウィンドウで利用 | `/health` 成功後、接続先 `/` を開く | `BrowserWindow`、title `Magi` |
+| 同梱バックエンドの自動起動 | アプリ起動。開発時は `cd desktop && npm start`（prestartでbackendをビルド） | `startBundledBackend()`、`startBackend()`、`backendExecutablePath()`、executable stem `magi-backend`、env `MAGI_BACKEND_BIN` |
+| loopbackだけで待受 | backend起動後にアプリ内サーバの `http://127.0.0.1:<port>/` を使う。`8000` を優先し、占有時はOSの空きポート | `PREFERRED_PORT = 8000`、`choosePort()`、`--port <port>`、backend `uvicorn.Config(host="127.0.0.1")` |
+| 起動準備の確認 | `/health` のJSON `status` が `ok` になるまで待ってから `/` を開く | `waitForBackend()`、`START_TIMEOUT_MS = 20000`、`checkHealth()`、`HEALTH_TIMEOUT_MS = 3000` |
+| 起動中・起動失敗の表示 | 起動直後は起動中画面。backend起動失敗・予告なし終了・読込失敗では理由つきの失敗画面 | custom route `/starting` / `/offline`、`renderStartingPage()`、`renderOfflinePage()`、`describeHealthError()` |
+| アプリ終了時のbackend停止 | アプリを終了。通常終了ではprocess treeを止める | `before-quit`、`stopBackend()`、`terminateProcessTree()`、`terminateSync()`、env `MAGI_PARENT_PID`、backend `start_parent_watchdog()` |
+| 単一インスタンスで利用 | 2つ目のプロセスは起動せず、既存ウィンドウがあればフォーカス | `requestSingleInstanceLock()`、`second-instance` |
+| Magiを専用ウィンドウで利用 | `/health` 成功後、アプリ内サーバの `/` を開く | `BrowserWindow`、title `Magi`、`width: 1100` / `height: 820`、`serverOrigin` |
 
-接続先URLは http/https のオリジンだけに正規化される。パス・クエリ・フラグメントは捨て、資格情報付きURLや `file:` / `javascript:` / スキームなしは拒否する（`normalizeServerUrl()`）。
+backend executable は basename `magi-backend`（Windowsでは `magi-backend.exe`）で、開発時は `desktop/resources/backend/`、packaged appでは `<resources>/backend/` から解決する。env `MAGI_BACKEND_BIN` があればそちらを優先する。`scripts/build_backend.py` は frontend を PyInstaller の `--add-data` で backend executable に入れ、`backend/app/standalone.py` は frozen 実行時に bundle 内 frontend へ `MAGI_STATIC_DIR` を向ける。したがって現行 desktop には、タロットエンジン・鑑定データ・Web UI を含む Magi 本体が入る。
 
-セキュリティ境界は `desktop/main.js` と `desktop/policy.js` にある。`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`、preloadなし。遷移は接続先オリジンと `magi-launcher://launcher` だけ許可し、他の http/https はOSの既定ブラウザへ回し、それ以外のスキームは遮断する。新規ウィンドウは常にdenyし、http/httpsだけ外部ブラウザで開く。許可する権限は接続先からの `clipboard-sanitized-write` だけである。ランチャー内部ページのCSPは `PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"`。
+セキュリティ境界は `desktop/main.js` と `desktop/policy.js` にある。`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`、`webSecurity: true`、preloadなし。遷移は起動中のアプリ内サーバのオリジンと `magi-launcher://launcher` だけ許可し、他の http/https はOSの既定ブラウザへ回し、それ以外のスキームは遮断する。新規ウィンドウは常にdenyし、http/httpsだけ外部ブラウザで開く。許可する権限はアプリ内サーバからの `clipboard-sanitized-write` だけである。起動画面のCSPは `PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"`。
 
-配布設定は `desktop/package.json` にある。Windows portable `.exe`、macOS `.zip`、Linux AppImage。いずれも署名・公証設定はなく、`npm run dist` は実行OS向けに `desktop/dist/` へ作る。実機での起動確認と各OS向け配布物の生成は未調査。
+配布設定は `desktop/package.json` にある。Windows portable `.exe`、macOS `.zip`、Linux AppImage。`npm run dist` は実行OS向けに `desktop/dist/` へ作る。`desktop/resources/backend/` は `extraResources` で packaged app の `backend/` へ入る。署名・公証の設定はなく、macOSでは `identity: null` が明示されている。実機での起動確認と各OS向け配布物の生成は未調査。
 
 ---
 
@@ -319,17 +318,20 @@ Dockerイメージは `python:3.12-slim` ベースで、`backend/` と `frontend
 | `loadHistory()` / `saveHistory()` / `renderHistory()` | 単体ページ履歴 |
 | localStorage `magi.tarot.history.v1` / `magi.tarot.lang` | 単体ページの端末内状態 |
 
-### 7.4 配布・ランチャー
+### 7.4 配布・デスクトップ
 
 | 識別子 | 場所 | 意味 |
 |---|---|---|
-| service `magi` | `docker-compose.yml` | 正規self-host単位 |
+| service `magi` | `docker-compose.yml` | self-host起動単位 |
 | `ghcr.io/shizukutanaka/magi:${MAGI_VERSION:-latest}` | `docker-compose.yml` | GHCRイメージ参照 |
 | `HEALTHCHECK` | `Dockerfile` | コンテナ内 `/health` 確認 |
 | `publish-image` | `.github/workflows/publish-image.yml` | GHCR publish workflow |
-| `DEFAULT_SERVER_URL` / `normalizeServerUrl()` / `checkHealth()` | `desktop/policy.js` | ランチャー接続ポリシー |
-| `handleLauncherRequest()` / `hardenWebContents()` / `buildMenu()` | `desktop/main.js` | ランチャー画面・遷移制御・メニュー |
-| `renderOfflinePage()` / `renderSettingsPage()` / `renderConnectingPage()` | `desktop/launcher-page.js` | ランチャー内部画面 |
+| `PREFERRED_PORT` / `choosePort()` / `startBackend()` | `desktop/backend-process.js` | 同梱backendのポート選択と起動 |
+| `backendExecutablePath()` / env `MAGI_BACKEND_BIN` | `desktop/backend-process.js` | backend executableの解決 |
+| `checkHealth()` / `classifyNavigation()` | `desktop/policy.js` | `/health` 判定と遷移ポリシー |
+| `startBundledBackend()` / `handleLauncherRequest()` / `hardenWebContents()` / `buildMenu()` | `desktop/main.js` | backend起動・起動画面・遷移制御・メニュー |
+| `renderStartingPage()` / `renderOfflinePage()` | `desktop/launcher-page.js` | 起動中・起動失敗画面 |
+| `start_parent_watchdog()` / env `MAGI_PARENT_PID` | `backend/app/standalone.py` / `desktop/backend-process.js` | backend孤児化防止 |
 
 ---
 
@@ -346,7 +348,6 @@ Dockerイメージは `python:3.12-slim` ベースで、`backend/` と `frontend
 | 旧8占術と「今日の三賢者」 | `Plan.md` に多流派設計が残る。README冒頭とテストは削除済みであることを明示 | backend engine registry にあるのは `tarot` だけ。削除済みIDはAPI 404、frontendでは `isUnsupportedShare()` による案内、daily endpointは存在しない。`Plan.md` 自体も注記で「当時の設計判断の記録」と明示している | 意図的な歴史記録。現行機能ではない |
 | 単体ページの再現性 | READMEは単体ページの存在を案内するが、メインのシード共有系と独立していることは明確に書いていない | `drawOne()` は日付だけで決まる、`drawThree()` は `crypto.getRandomValues()` による非決定的抽選。共有URL・seed・verify対象ではない | 地図で区別を明記 |
 | アクセスログ privacy | READMEは共有URLの再現用ペイロードがフラグメントなのでサーバへ届かないと説明し、旧 `?` 形式も使えると説明する | `#` はサーバへ送られない。一方、旧 `?` 形式で開いた場合は query がHTTPリクエストに乗る。現行生成は `#` なので privacy 約束は現行生成URLについて成立する | 差ではなく条件付きの注意 |
-| desktop開発時のNode版 | READMEは Node.js 22 以降で `npm test` を実行できると書く | 実測では `node --test test/` が Node 20 では8件全合格だが、Node 22.23.5 と Node 24.22.1 では `test/` ディレクトリ自体をモジュールとして解決しようとして `MODULE_NOT_FOUND` になる。テストファイル `node --test test/policy.test.js` を直接実行すると現行Nodeでも8件全合格 | 看板との差（開発者向け） |
 
 ## 9. 未調査
 
@@ -354,7 +355,7 @@ Dockerイメージは `python:3.12-slim` ベースで、`backend/` と `frontend
 
 - GHCR上で現行公開イメージが実際にpull可能か、公開済みタグが何か。
 - `docker compose` / Dockerビルドの実機実行（本稿は compose/Dockerfile の静的実測のみ）。
-- Electronランチャーの実ウィンドウ起動、OS別配布物の生成、SmartScreen/Gatekeeper警告の実表示。
+- Electronアプリの実ウィンドウ起動、OS別配布物の生成、SmartScreen/Gatekeeper警告の実表示。
 - ブラウザ上でのクリップボード・Web Share API・PNGダウンロードの実機挙動。
 - CSSレイアウト、視覚確認、スクリーンリーダー等のアクセシビリティ実機監査。
 - `frontend/styles.css` の個別視覚スタイル。機能到達には関係するが、今回の対象である backend／配布表側の識別子としては未整理。
