@@ -154,6 +154,11 @@
     border:1px solid var(--line); border-radius:999px; padding:4px 12px; cursor:pointer; letter-spacing:0;
   }
   .hist-empty{color:var(--muted); font-size:13.5px;}
+  .history-notice{
+    background:rgba(201,162,39,.12); color:var(--gold-soft); border:1px solid var(--gold);
+    border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:13.5px;
+  }
+  .history-notice[hidden]{display:none;}
   .hist-item{
     width:100%; text-align:left; font-family:inherit; cursor:pointer;
     background:var(--bg2); color:var(--text); border:1px solid var(--line);
@@ -208,6 +213,7 @@
 
   <section class="history">
     <h2><span data-i18n="history"></span><button type="button" class="clear-btn" id="clear-history"></button></h2>
+    <p class="history-notice" id="history-notice" role="status" aria-live="polite" hidden></p>
     <div id="history-list"></div>
   </section>
 </main>
@@ -236,6 +242,7 @@ const STR = {
     clear: "履歴を消す",
     clearConfirm: "履歴をすべて消しますか？",
     noHistory: "まだ履歴がありません。カードを引くとここに残ります。",
+    saveFailed: "履歴はこのブラウザに保存できませんでした（鑑定結果には影響しません）。",
     disclaimer: "この占いはエンターテインメントを目的としたものです。結果は参考としてお楽しみください。",
     footNote: "解釈はライダー・ウェイト・スミス版の伝統的な意味に基づきます。履歴はこの端末の中にだけ保存されます。"
   },
@@ -253,6 +260,7 @@ const STR = {
     clear: "Clear history",
     clearConfirm: "Clear all history?",
     noHistory: "No readings yet. Your draws will be saved here.",
+    saveFailed: "History could not be saved in this browser. The reading itself is unaffected.",
     disclaimer: "This reading is for entertainment purposes only. Please enjoy the results as a light reference.",
     footNote: "Interpretations follow the traditional Rider–Waite–Smith meanings. History is stored only on this device."
   }
@@ -383,10 +391,16 @@ function loadHistory(){
   try { const raw = readItem(HIST_KEY); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr.filter((e) => e !== null && typeof e === "object" && !Array.isArray(e) && Array.isArray(e.cards) && e.cards.length > 0 && e.cards.length <= 3 && typeof e.ts === "string" && Number.isFinite(Date.parse(e.ts)) && (e.mode === "one" || e.mode === "three") && ((e.mode === "one" && e.cards.length === 1) || (e.mode === "three" && e.cards.length === 3)) && e.cards.every((c) => c !== null && typeof c === "object" && !Array.isArray(c) && typeof c.key === "string" && Boolean(byKey(c.key)) && typeof c.rev === "boolean")).slice(0, 50) : []; }
   catch (e) { return []; }
 }
+function setHistoryNotice(message){
+  const notice = $("#history-notice");
+  notice.textContent = message;
+  notice.hidden = !message;
+}
 function saveHistory(reading){
   const hist = loadHistory();
   hist.unshift({ ts: new Date().toISOString(), mode: reading.mode, cards: reading.cards });
-  writeItem(HIST_KEY, JSON.stringify(hist.slice(0, 50)));
+  const saved = writeItem(HIST_KEY, JSON.stringify(hist.slice(0, 50)));
+  setHistoryNotice(saved ? "" : STR[lang].saveFailed);
   renderHistory();
 }
 function renderHistory(){
@@ -422,6 +436,7 @@ function renderHistory(){
 function applyLang(){
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = STR[lang][el.dataset.i18n] || ""; });
+  if (!$("#history-notice").hidden) setHistoryNotice(STR[lang].saveFailed);
   $("#lang-ja").classList.toggle("active", lang === "ja");
   $("#lang-en").classList.toggle("active", lang === "en");
   const fc = flippedCount;
