@@ -140,6 +140,11 @@ for (const [badEntry, label] of [
   [{ ...validEntry, ts: "not-a-date" }, "an invalid ts string"],
   [entryWithoutTs, "a missing ts"],
   [{ ...validEntry, mode: "bogus" }, "an unknown mode"],
+  [{ ...validEntry, cards: [validCard, { key: cards[1].key, rev: false }] }, "a one-card reading with two cards"],
+  [{ ...validEntry, mode: "three" }, "a three-card reading with one card"],
+  [{ ...validEntry, mode: "three", cards: [validCard, { key: cards[1].key, rev: true }] }, "a three-card reading with two cards"],
+  [{ ...validEntry, cards: [{ key: cards[0].key, rev: "false" }] }, "a string reversed flag"],
+  [{ ...validEntry, cards: [{ key: cards[0].key, rev: {} }] }, "an object reversed flag"],
 ]) {
   assert.deepEqual(
     loadHistoryWith([badEntry]),
