@@ -43,7 +43,7 @@ for (const card of cards) {
 }
 
 // --- Page structure ------------------------------------------------------
-for (const id of ["draw-one", "draw-three", "reveal-all", "history-list", "clear-history", "lang-ja", "lang-en"]) {
+for (const id of ["draw-one", "draw-three", "reveal-all", "history-notice", "history-list", "clear-history", "lang-ja", "lang-en"]) {
   assert.ok(html.includes(`id="${id}"`), `tarot.html needs #${id}`);
 }
 assert.ok(html.includes("magi.tarot.history.v1"), "history is stored under a versioned localStorage key");
@@ -191,6 +191,82 @@ assert.deepEqual(
   loadHistoryWith(sixtyValidEntries),
   sixtyValidEntries.slice(0, 50),
   "loadHistory returns at most the first 50 valid entries",
+);
+
+
+assert.ok(html.includes('id="history-notice" role="status" aria-live="polite" hidden'), "save failure notice starts hidden and is announced politely");
+
+const stringsMatch = html.match(/const STR = (\{[\s\S]*?\n\});/);
+assert.ok(stringsMatch, "tarot.html must define its ja/en string catalog");
+const STR = new Function(`return ${stringsMatch[1]}`)();
+assert.equal(
+  STR.ja.saveFailed,
+  "履歴はこのブラウザに保存できませんでした（鑑定結果には影響しません）。",
+  "Japanese save failure notice matches the main application's wording",
+);
+assert.equal(
+  STR.en.saveFailed,
+  "History could not be saved in this browser. The reading itself is unaffected.",
+  "English save failure notice matches the main application's wording",
+);
+
+function extractFunctionSource(name) {
+  const match = html.match(new RegExp(`function ${name}\\([^)]*\\)\\{[\\s\\S]*?\\n\\}`));
+  assert.ok(match, `tarot.html must define ${name}`);
+  return match[0];
+}
+
+const noticeElement = { textContent: "", hidden: true };
+const setHistoryNotice = new Function(
+  "$",
+  `"use strict"; return (${extractFunctionSource("setHistoryNotice")});`,
+)((selector) => {
+  assert.equal(selector, "#history-notice");
+  return noticeElement;
+});
+
+const saveHistorySource = extractFunctionSource("saveHistory");
+assert.ok(saveHistorySource.includes("const saved = writeItem"), "saveHistory must inspect whether localStorage accepted the write");
+assert.ok(saveHistorySource.includes("setHistoryNotice(saved ?"), "saveHistory must show or clear the notice based on the write result");
+
+function saveHistoryWith(writeResult) {
+  const calls = [];
+  const saveHistory = new Function(
+    "loadHistory",
+    "writeItem",
+    "setHistoryNotice",
+    "renderHistory",
+    "STR",
+    "lang",
+    "HIST_KEY",
+    `"use strict"; return (${saveHistorySource});`,
+  )(
+    () => [],
+    () => writeResult,
+    (message) => setHistoryNotice(message),
+    () => calls.push("renderHistory"),
+    STR,
+    "ja",
+    "test.history",
+  );
+  saveHistory({ mode: "one", cards: [{ key: cards[0].key, rev: false }] });
+  return calls;
+}
+
+saveHistoryWith(false);
+assert.equal(noticeElement.hidden, false, "failed history save makes the notice visible");
+assert.equal(noticeElement.textContent, STR.ja.saveFailed, "failed history save shows the Japanese notice");
+
+saveHistoryWith(true);
+assert.equal(noticeElement.hidden, true, "successful history save hides the notice");
+assert.equal(noticeElement.textContent, "", "successful history save clears the notice text");
+assert.deepEqual(saveHistoryWith(true), ["renderHistory"], "successful history save still renders history as before");
+
+const applyLangMatch = html.match(/function applyLang\(\)\{([\s\S]*?)\n\}/);
+assert.ok(applyLangMatch, "tarot.html must define applyLang");
+assert.ok(
+  applyLangMatch[1].includes('setHistoryNotice(STR[lang].saveFailed)'),
+  "language changes re-render a visible save failure notice in the selected language",
 );
 
 console.log(`frontend tarot test passed (${cards.length} cards, ja/en complete)`);
