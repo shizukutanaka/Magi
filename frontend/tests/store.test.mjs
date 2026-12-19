@@ -190,6 +190,27 @@ assert.equal(daily.length, 366);
 assert.equal(daily[0].date, "2025-02-04");
 assert.equal(daily.at(-1).date, "2026-02-04");
 
+// 保存値を直接操作された場合でも、読み込み時に書き込み側と同じ形へ正規化する
+resetDaily(
+  Array.from({ length: 1000 }, (_, index) =>
+    dailyEntry(new Date(Date.UTC(2023, 0, 1 + index)).toISOString().slice(0, 10)),
+  ),
+);
+daily = loadDailyRecords();
+assert.equal(daily.length, 366);
+assert.equal(daily[0].date, "2024-09-26");
+assert.equal(daily.at(-1).date, "2025-09-26");
+
+resetDaily([
+  dailyEntry("2026-09-03", { card_name: "古い方" }),
+  dailyEntry("2026-09-01"),
+  dailyEntry("2026-09-03", { card_name: "新しい方" }),
+  dailyEntry("2026-09-02"),
+]);
+daily = loadDailyRecords();
+assert.deepEqual(daily.map((item) => item.date), ["2026-09-01", "2026-09-02", "2026-09-03"]);
+assert.equal(daily.at(-1).card_name, "新しい方");
+
 // トークンはバックエンドの normalize_question と同じ正規化を通す。
 // 同等な問い（全角・大文字・空白の揺れ）は同じトークンになり、
 // 正規形の問いと問いなしのトークンは従来どおり変わらない。

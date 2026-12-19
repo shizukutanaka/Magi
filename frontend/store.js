@@ -159,16 +159,22 @@ function isValidDailyDate(dateString) {
 export function loadDailyRecords() {
   try {
     const records = JSON.parse(readItem(DAILY_KEY) || "[]");
-    return Array.isArray(records)
-      ? records.filter(
-          (item) =>
-            item !== null &&
-            typeof item === "object" &&
-            !Array.isArray(item) &&
-            typeof item.date === "string" &&
-            isValidDailyDate(item.date),
-        )
-      : [];
+    if (!Array.isArray(records)) return [];
+    const recordsByDate = new Map();
+    for (const item of records) {
+      if (
+        item !== null &&
+        typeof item === "object" &&
+        !Array.isArray(item) &&
+        typeof item.date === "string" &&
+        isValidDailyDate(item.date)
+      ) {
+        recordsByDate.set(item.date, item);
+      }
+    }
+    return [...recordsByDate.values()]
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .slice(-DAILY_LIMIT);
   } catch {
     return [];
   }
