@@ -13,7 +13,7 @@ globalThis.localStorage = {
   },
 };
 
-const { addHistory, dailyStats, deriveSubjectToken, historyUrl, loadDailyRecords, loadHistory, recordDaily } = await import("../store.js");
+const { addHistory, clearHistory, dailyStats, deriveSubjectToken, historyUrl, loadDailyRecords, loadHistory, recordDaily } = await import("../store.js");
 
 function entry(seed, overrides = {}) {
   return {
@@ -107,6 +107,17 @@ history = loadHistory();
 assert.equal(history.length, 100);
 assert.equal(history[0].seed, "stored-0");
 assert.equal(history.at(-1).seed, "stored-99");
+
+reset([entry("kept-on-delete-failure")]);
+const originalRemoveItem = globalThis.localStorage.removeItem;
+globalThis.localStorage.removeItem = () => {
+  throw new Error("storage disabled");
+};
+assert.equal(clearHistory(), false);
+assert.deepEqual(loadHistory().map((item) => item.seed), ["kept-on-delete-failure"]);
+globalThis.localStorage.removeItem = originalRemoveItem;
+assert.equal(clearHistory(), true);
+assert.deepEqual(loadHistory(), []);
 
 assert.equal(historyUrl("https://example.test/x#y"), "https://example.test/x#y");
 assert.equal(historyUrl("http://localhost:8000/"), "http://localhost:8000/");

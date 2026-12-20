@@ -18,6 +18,11 @@ export function readShareParams(hash, search) {
   return new URLSearchParams(fragment || search);
 }
 
+export function subjectFromShareParams(params) {
+  const subject = params.get("s");
+  return subject ? subject : undefined;
+}
+
 export function inputFromShareParams(params, fallbackDate) {
   return {
     target_date: params.get("date") || fallbackDate,

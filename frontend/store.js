@@ -133,8 +133,10 @@ export function addHistory(entry) {
 export function clearHistory() {
   try {
     localStorage.removeItem(HISTORY_KEY);
+    return true;
   } catch {
     // 消せない環境では保存もできていないので、何もしない。
+    return false;
   }
 }
 
