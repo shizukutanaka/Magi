@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const { inputFromShareParams, isUnsupportedShare, readShareParams, shareUrl } = await import("../share.js");
+const { inputFromShareParams, isUnsupportedShare, readShareParams, shareUrl, subjectFromShareParams } = await import("../share.js");
 
 // Generated from the pre-specialization frontend (main@e7a00a7) and verified offline by the backend.
 const golden = JSON.parse(await readFile(new URL("../../backend/tests/fixtures/tarot_golden.json", import.meta.url), "utf8"));
@@ -21,6 +21,10 @@ for (const item of golden.share_urls) {
     assert.equal(params.get("s"), item.subject);
   }
 }
+
+assert.equal(subjectFromShareParams(new URLSearchParams("s=%20abc%20")), " abc ");
+assert.equal(subjectFromShareParams(new URLSearchParams("s=")), undefined);
+assert.equal(subjectFromShareParams(new URLSearchParams()), undefined);
 
 assert.equal(inputFromShareParams(new URLSearchParams("engine=tarot"), "2026-11-19").options.spread, "three-card");
 assert.equal(readShareParams("#engine=tarot&s=a", "?engine=tarot&s=b").get("s"), "a");

@@ -1,7 +1,7 @@
 import { createReading } from "./api.js";
 import { shareCardImage } from "./card.js";
 import { resolveBrowserLanguage, setLanguage, setPageTitle, translate } from "./i18n.js";
-import { inputFromShareParams, isUnsupportedShare, readShareParams, shareUrl, TAROT_ENGINE_ID } from "./share.js";
+import { inputFromShareParams, isUnsupportedShare, readShareParams, shareUrl, subjectFromShareParams, TAROT_ENGINE_ID } from "./share.js";
 import { addHistory, clearHistory, dailyStats, deriveSubjectToken, exportHistory, historyUrl, loadDailyRecords, loadHistory, recordDaily } from "./store.js";
 
 const state = {
@@ -239,13 +239,14 @@ function renderDaily(reading, dateString) {
     element("p", `${drawn.name}${marker}`, "daily-card-name"),
     element("p", reading.summary),
   );
-  recordDaily({
+  const dailySaved = recordDaily({
     date: dateString,
     seed: reading.seed,
     card_key: drawn.key,
     card_name: drawn.name,
     reversed: drawn.reversed,
   });
+  if (!dailySaved) setStatus(translate("status.history_unavailable"));
   const stats = dailyStats(loadDailyRecords(), today());
   statsLine.textContent = `${translate("daily.streak", { days: stats.streak })} · ${translate("daily.total", { days: stats.total })}`;
   state.dailyDate = dateString;
@@ -309,9 +310,9 @@ function setupEvents() {
   window.addEventListener("hashchange", () => window.location.reload());
   document.querySelector("#export-history").addEventListener("click", () => exportHistory());
   document.querySelector("#clear-history").addEventListener("click", () => {
-    clearHistory();
+    const cleared = clearHistory();
     renderHistory();
-    setStatus(translate("status.deleted"));
+    setStatus(translate(cleared ? "status.deleted" : "status.delete_failed"));
   });
 }
 
@@ -342,8 +343,7 @@ async function init() {
     // 以前の共有URLが運ぶ氏名・生年月日はシードに入っているため、再現にはそのまま使う。
     const sharedInput = inputFromShareParams(params, today());
     fillForm(sharedInput);
-    const rawSubject = params.get("s")?.trim();
-    const deepLinkSubject = rawSubject ? rawSubject : undefined;
+    const deepLinkSubject = subjectFromShareParams(params);
     await runReading(sharedInput, deepLinkSubject);
     if (!deepLinkSubject && state.activeReading) setStatus(translate("status.share_incomplete"));
   } else {
