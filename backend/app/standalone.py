@@ -52,7 +52,7 @@ def parent_alive(pid: int) -> bool:
         return _parent_alive_windows(pid)
     try:
         os.kill(pid, 0)
-    except ProcessLookupError:
+    except (ProcessLookupError, OverflowError):
         return False
     except PermissionError:
         return True

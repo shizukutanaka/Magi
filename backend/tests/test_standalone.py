@@ -1,4 +1,7 @@
+import os
 import time
+
+import pytest
 
 from app import standalone
 
@@ -14,9 +17,23 @@ def test_read_parent_pid_rejects_missing_invalid_and_nonpositive_values():
 
 
 def test_parent_alive_sees_current_process():
-    import os
-
     assert standalone.parent_alive(os.getpid()) is True
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX kill(2) rejects PIDs too large for C long")
+def test_parent_alive_treats_unrepresentable_pid_as_dead():
+    assert standalone.parent_alive(10**20) is False
+
+
+def test_parent_watchdog_requests_shutdown_for_unrepresentable_parent_pid():
+    class FakeServer:
+        should_exit = False
+
+    server = FakeServer()
+    thread = standalone.start_parent_watchdog(server, 10**20, interval=0.01)
+    assert thread is not None
+    thread.join(timeout=1)
+    assert server.should_exit is True
 
 
 def test_parent_watchdog_requests_shutdown_when_parent_disappears(monkeypatch):
