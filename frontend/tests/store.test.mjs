@@ -222,6 +222,58 @@ daily = loadDailyRecords();
 assert.deepEqual(daily.map((item) => item.date), ["2026-09-01", "2026-09-02", "2026-09-03"]);
 assert.equal(daily.at(-1).card_name, "新しい方");
 
+function withWriteRewrite(rewrite, check) {
+  const originalSetItem = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = (key, value) => {
+    values.set(key, rewrite(String(value)));
+  };
+  try {
+    check();
+  } finally {
+    globalThis.localStorage.setItem = originalSetItem;
+  }
+}
+
+function dropLastArrayItem(text) {
+  return JSON.stringify(JSON.parse(text).slice(0, -1));
+}
+
+function replaceFirstHistorySummary(text) {
+  const items = JSON.parse(text);
+  if (items[0]) items[0].summary = "複製に置き換わった履歴";
+  return JSON.stringify(items);
+}
+
+function replaceFirstDailyCard(text) {
+  const items = JSON.parse(text);
+  if (items[0]) items[0].card_name = "複製に置き換わったカード";
+  return JSON.stringify(items);
+}
+
+reset([]);
+assert.equal(addHistory(entry("readback-normal")), true, "normal history save still succeeds");
+assert.deepEqual(loadHistory().map((item) => item.seed), ["readback-normal"]);
+withWriteRewrite(dropLastArrayItem, () => {
+  reset([]);
+  assert.equal(addHistory(entry("readback-count")), false, "history save detects a changed readback count");
+});
+withWriteRewrite(replaceFirstHistorySummary, () => {
+  reset([]);
+  assert.equal(addHistory(entry("readback-identity")), false, "history save detects a same-count replacement");
+});
+
+resetDaily(undefined);
+assert.equal(recordDaily(dailyEntry("2026-12-23")), true, "normal daily save still succeeds");
+assert.deepEqual(loadDailyRecords(), [dailyEntry("2026-12-23")]);
+withWriteRewrite(dropLastArrayItem, () => {
+  resetDaily(undefined);
+  assert.equal(recordDaily(dailyEntry("2026-12-24")), false, "daily save detects a changed readback count");
+});
+withWriteRewrite(replaceFirstDailyCard, () => {
+  resetDaily(undefined);
+  assert.equal(recordDaily(dailyEntry("2026-12-25")), false, "daily save detects a same-count replacement");
+});
+
 // トークンはバックエンドの normalize_question と同じ正規化を通す。
 // 同等な問い（全角・大文字・空白の揺れ）は同じトークンになり、
 // 正規形の問いと問いなしのトークンは従来どおり変わらない。

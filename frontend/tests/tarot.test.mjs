@@ -216,6 +216,62 @@ function extractFunctionSource(name) {
   return match[0];
 }
 
+function extractBalancedFunctionSource(name) {
+  const start = html.indexOf(`function ${name}(`);
+  assert.notEqual(start, -1, `tarot.html must define ${name}`);
+  const opening = html.indexOf("{", start);
+  let depth = 0;
+  for (let index = opening; index < html.length; index += 1) {
+    if (html[index] === "{") depth += 1;
+    if (html[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return html.slice(start, index + 1);
+    }
+  }
+  assert.fail(`tarot.html must close ${name}`);
+}
+
+const readItemSource = extractBalancedFunctionSource("readItem");
+const writeItemSource = extractBalancedFunctionSource("writeItem");
+const standaloneEntryJson = JSON.stringify([validEntry]);
+function writeStandaloneHistory(rewrite) {
+  let stored = null;
+  const storage = {
+    getItem() {
+      return stored;
+    },
+    setItem(_key, value) {
+      stored = rewrite(String(value));
+    },
+  };
+  const readItem = new Function(
+    "localStorage",
+    `"use strict"; return (${readItemSource});`,
+  )(storage);
+  const writeItem = new Function(
+    "localStorage",
+    "readItem",
+    `"use strict"; return (${writeItemSource});`,
+  )(storage, readItem);
+  return writeItem("magi.tarot.history.v1", standaloneEntryJson);
+}
+
+assert.equal(writeStandaloneHistory((value) => value), true, "normal standalone history save still succeeds");
+assert.equal(
+  writeStandaloneHistory((value) => JSON.stringify(JSON.parse(value).slice(0, -1))),
+  false,
+  "standalone history save detects a changed readback count",
+);
+assert.equal(
+  writeStandaloneHistory((value) => {
+    const entries = JSON.parse(value);
+    entries[0].cards[0].key = cards[1].key;
+    return JSON.stringify(entries);
+  }),
+  false,
+  "standalone history save detects a same-count replacement",
+);
+
 const noticeElement = { textContent: "", hidden: true };
 const setHistoryNotice = new Function(
   "$",

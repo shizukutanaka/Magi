@@ -80,7 +80,8 @@ function makeHarness({ stored = {}, storageFailures = {}, hash = "" } = {}) {
     },
     setItem(key, value) {
       if (storageFailures.write) throw new Error("write failed");
-      values.set(key, String(value));
+      const text = String(value);
+      values.set(key, storageFailures.rewriteWrite ? storageFailures.rewriteWrite(key, text) : text);
     },
     removeItem(key) {
       if (storageFailures.remove) throw new Error("remove failed");
@@ -152,6 +153,15 @@ async function importApp() {
   const harness = makeHarness({ storageFailures: { write: true } });
   await importApp();
   assert.equal(harness.nodes.status.textContent, CATALOGS.ja["status.history_unavailable"]);
+}
+
+{
+  const harness = makeHarness({
+    storageFailures: { rewriteWrite: (key, text) => (key === "magi.daily" ? "[]" : text) },
+  });
+  await importApp();
+  assert.equal(harness.nodes.status.textContent, CATALOGS.ja["status.history_unavailable"]);
+  assert.equal(harness.values.get("magi.daily"), "[]");
 }
 
 {

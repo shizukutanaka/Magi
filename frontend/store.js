@@ -30,7 +30,7 @@ function readItem(key) {
 function writeItem(key, value) {
   try {
     localStorage.setItem(key, value);
-    return true;
+    return readItem(key) === value;
   } catch {
     return false;
   }

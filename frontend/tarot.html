@@ -278,7 +278,7 @@ const SUIT_SVG = {
 const RANK_PIPS = {ace:1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10};
 
 function readItem(key){ try { return localStorage.getItem(key); } catch { return null; } }
-function writeItem(key, value){ try { localStorage.setItem(key, value); return true; } catch { return false; } }
+function writeItem(key, value){ try { localStorage.setItem(key, value); return readItem(key) === value; } catch { return false; } }
 function removeItem(key){ try { localStorage.removeItem(key); } catch {} }
 
 let lang = readItem(LANG_KEY) || ((navigator.language || "ja").startsWith("en") ? "en" : "ja");
