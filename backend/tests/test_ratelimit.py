@@ -41,6 +41,27 @@ def test_different_keys_have_independent_windows():
     limiter.check("192.0.2.2")
 
 
+def test_full_limiter_preserves_active_windows_until_the_oldest_expires():
+    now = [0.0]
+    limiter = RateLimiter(limit=2, window_seconds=60, clock=lambda: now[0], max_keys=2)
+    limiter.check("a")
+    now[0] = 10.5
+    limiter.check("b")
+    limiter.check("a")
+    with pytest.raises(RateLimitExceeded) as exc_info:
+        limiter.check("c")
+    assert exc_info.value.retry_after == 50
+    with pytest.raises(RateLimitExceeded):
+        limiter.check("a")
+
+    now[0] = 60.0
+    limiter.check("c")
+    limiter.check("b")
+    with pytest.raises(RateLimitExceeded) as exc_info:
+        limiter.check("b")
+    assert exc_info.value.retry_after == 11
+
+
 @pytest.fixture
 def single_request_limit(monkeypatch):
     monkeypatch.setattr(
@@ -63,6 +84,31 @@ def test_forwarded_for_is_used_when_proxies_are_trusted(monkeypatch, single_requ
     first = client.post("/api/v1/readings", json=PAYLOAD, headers={"X-Forwarded-For": "198.51.100.1"})
     second = client.post("/api/v1/readings", json=PAYLOAD, headers={"X-Forwarded-For": "198.51.100.2"})
     assert first.status_code == second.status_code == 200
+
+
+def test_changing_forwarded_prefix_does_not_reset_the_minute_limit(monkeypatch):
+    monkeypatch.setenv("MAGI_TRUST_PROXY", "1")
+    monkeypatch.setattr(ratelimit_module, "rate_limiter", RateLimiter(limit=60, window_seconds=60, clock=lambda: 0))
+    for i in range(1, 62):
+        headers = {"X-Forwarded-For": f"192.0.2.{i}, 198.51.100.1"}
+        response = client.post("/api/v1/readings", json=PAYLOAD, headers=headers)
+        assert response.status_code == (200 if i <= 60 else 429)
+    assert response.headers["Retry-After"] == "60"
+
+
+def test_last_forwarded_header_identifies_the_same_ipv6_client(monkeypatch, single_request_limit):
+    monkeypatch.setenv("MAGI_TRUST_PROXY", "1")
+    headers = [("X-Forwarded-For", "192.0.2.1"), ("X-Forwarded-For", "2001:0DB8::1")]
+    assert client.post("/api/v1/readings", json=PAYLOAD, headers=headers).status_code == 200
+    assert client.post("/api/v1/readings", json=PAYLOAD, headers={"X-Forwarded-For": "2001:db8::1"}).status_code == 429
+
+
+@pytest.mark.parametrize("last", ["", "invalid", "fe80::1%zone"])
+def test_invalid_forwarded_tail_uses_peer(monkeypatch, single_request_limit, last):
+    monkeypatch.setenv("MAGI_TRUST_PROXY", "1")
+    assert client.post("/api/v1/readings", json=PAYLOAD).status_code == 200
+    headers = {"X-Forwarded-For": f"192.0.2.1, {last}"}
+    assert client.post("/api/v1/readings", json=PAYLOAD, headers=headers).status_code == 429
 
 
 def test_rate_limited_detail_is_localized(monkeypatch, single_request_limit):
